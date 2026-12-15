@@ -32,6 +32,7 @@ REG_PARITY = 0xA003  # U16: 0=None, 1=Odd, 2=Even
 
 # Начальный адрес блока тарифного расписания.
 # 14 записей занимают регистры 0xA013–0xA02E.
+REG_TARIFF_PERIOD_COUNT = 0xA012
 REG_TARIFF_SCHEDULE_START = 0xA013
 
 # Прибор всегда ожидает 14 записей расписания.
@@ -42,6 +43,15 @@ TARIFF_SCHEDULE_RECORD_COUNT = 14
 TARIFF_NUMBER_MIN = 1
 TARIFF_NUMBER_MAX = 4
 
+# Регистры чтения суммарных энергий. 
+ENERGY_TOTAL_REGISTERS = (
+    ("energy_abs", 0x0028),
+    ("energy_pos", 0x0032),
+    ("energy_neg", 0x003C),
+)
+ENERGY_KWH_PER_UNIT = 0.001
+
+# Регистры четности ModBus соединения.
 PARITY_VAL_TO_STR = {0: "None", 1: "Odd", 2: "Even"}
 PARITY_STR_TO_VAL = {"None": 0, "Odd": 1, "Even": 2}
 

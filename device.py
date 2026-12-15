@@ -50,6 +50,7 @@ from constants import (
     PARITY_MAP,
     REG_PARITY,
     REG_TARIFF_SCHEDULE_START,
+    REG_TARIFF_PERIOD_COUNT,
     TARIFF_SCHEDULE_RECORD_COUNT,
     TARIFF_NUMBER_MIN,
     TARIFF_NUMBER_MAX,
@@ -57,7 +58,9 @@ from constants import (
     PARITY_STR_TO_VAL,
     ENERGY_FACTOR,
     ENERGY_DECIMAL_PLACES,
-    REG_ENERGY_CLEAR
+    REG_ENERGY_CLEAR,
+    ENERGY_TOTAL_REGISTERS,
+    ENERGY_KWH_PER_UNIT, 
 )
 
 
@@ -551,6 +554,46 @@ def sync_device_with_pc_time(port, slave, baud, parity):
         return False, msg
 
 
+def _read_energy_row(dev, offset=0):
+    """Читает абсолютную, прямую и обратную энергию одного тарифа или итога."""
+    values = {}
+    for field, address in ENERGY_TOTAL_REGISTERS:
+        words = dev.read_registers(address + offset, 2, functioncode=3)
+        if field == "energy_abs":
+            raw = registers_to_i32(words)
+        else:
+            raw = (words[0] << 16) | words[1]
+        values[field] = raw * ENERGY_KWH_PER_UNIT
+    return values
+
+
+def read_tariff_energy(port, slave, baud, parity, device_type):
+    """Читает Т1–Т4 по доступным каналам."""
+    if isinstance(port, VirtualMeter):
+        return {}
+
+    dev = make_instrument(port, slave, baud, PARITY_MAP[parity])
+    try:
+        readings = {}
+        channels = (("ch1", slave),)
+        if device_type == "dual":
+            channels += (("ch2", slave + 1),)
+
+        for channel, address in channels:
+            dev.address = address
+            try:
+                readings[channel] = [
+                    _read_energy_row(dev, offset)
+                    for offset in (2, 4, 6, 8)
+                ]
+            except minimalmodbus.ModbusException:
+                continue
+
+        return readings
+    finally:
+        dev.serial.close()
+
+
 def read_device_parameters(port, slave, baud, parity):
     """Чтение параметров одноканального счётчика."""
     try:
@@ -571,22 +614,8 @@ def read_device_parameters(port, slave, baud, parity):
             power_raw = registers_to_i32(power_regs)
             power = power_raw * POWER_FACTOR
 
-            # Абсолютная активная энергия (0x001E)
-            en_abs_regs = dev.read_registers(0x001E, 2, functioncode=3)
-            en_abs_raw = (en_abs_regs[0] << 16) | en_abs_regs[1]
-            if en_abs_raw >= 0x80000000:
-                en_abs_raw -= 0x100000000
-            en_abs = en_abs_raw * 0.01
-
-            # Суммарная положительная активная энергия (0x0000)
-            en_pos_regs = dev.read_registers(0x0000, 2, functioncode=3)
-            en_pos_raw = (en_pos_regs[0] << 16) | en_pos_regs[1]
-            en_pos = en_pos_raw * 0.01
-
-            # Суммарная обратная активная энергия (0x000A)
-            en_neg_regs = dev.read_registers(0x000A, 2, functioncode=3)
-            en_neg_raw = (en_neg_regs[0] << 16) | en_neg_regs[1]
-            en_neg = en_neg_raw * 0.01
+            # Энергия
+            energy = _read_energy_row(dev)
 
             # Номинальное напряжение (0x001A)
             nom_v_regs = dev.read_registers(0x001A, 2, functioncode=3)
@@ -602,9 +631,7 @@ def read_device_parameters(port, slave, baud, parity):
                 "voltage": voltage,
                 "current": current,
                 "power": power,
-                "energy_abs": en_abs,
-                "energy_pos": en_pos,
-                "energy_neg": en_neg,
+                **energy,
                 "nom_voltage": nom_voltage,
                 "nom_current": nom_current
             }
@@ -638,12 +665,7 @@ def read_device_parameters_dual(port, slave, baud, parity):
                 return registers_to_i32(regs) * 0.01
 
             # --- КАНАЛ 1 ---
-            # Энергия
-            ch1_abs = _read_i32(0x2000)
-            ch1_pos = _read_u32(0x2014)
-            ch1_neg = _read_u32(0x2028)
-
-            # Текущие параметры (как было)
+            # Текущие параметры 
             v1_regs = dev.read_registers(REG_VOLTAGE_CH1, 2, functioncode=3)
             v1 = registers_to_i32(v1_regs) * VOLTAGE_FACTOR
 
@@ -658,12 +680,7 @@ def read_device_parameters_dual(port, slave, baud, parity):
             ch1_nom_i = _read_u32(0x204C)
 
             # --- КАНАЛ 2 ---
-            # Энергия
-            ch2_abs = _read_i32(0x2002)
-            ch2_pos = _read_u32(0x2016)
-            ch2_neg = _read_u32(0x202A)
-
-            # Текущие параметры (как было)
+            # Текущие параметры
             v2_regs = dev.read_registers(REG_VOLTAGE_CH2, 2, functioncode=3)
             v2 = registers_to_i32(v2_regs) * VOLTAGE_FACTOR
 
@@ -676,15 +693,33 @@ def read_device_parameters_dual(port, slave, baud, parity):
             # Номиналы
             ch2_nom_v = _read_u32(0x204A)
             ch2_nom_i = _read_u32(0x204E)
+            def read_channel_energy(address, legacy_abs, legacy_pos, legacy_neg):
+                if not isinstance(port, VirtualMeter):
+                    dev.address = address
+                    try:
+                        return _read_energy_row(dev)
+                    except minimalmodbus.ModbusException:
+                        pass
+                    finally:
+                        dev.address = slave
+
+                return {
+                    "energy_abs": _read_i32(legacy_abs),
+                    "energy_pos": _read_u32(legacy_pos),
+                    "energy_neg": _read_u32(legacy_neg),
+                }
+
+            ch1_energy = read_channel_energy(slave, 0x2000, 0x2014, 0x2028)
+            ch2_energy = read_channel_energy(slave + 1, 0x2002, 0x2016, 0x202A)
             return True, {
                 "ch1": {
                     "voltage": v1, "current": i1, "power": p1,
-                    "energy_abs": ch1_abs, "energy_pos": ch1_pos, "energy_neg": ch1_neg,
+                    **ch1_energy,
                     "nom_voltage": ch1_nom_v, "nom_current": ch1_nom_i
                 },
                 "ch2": {
                     "voltage": v2, "current": i2, "power": p2,
-                    "energy_abs": ch2_abs, "energy_pos": ch2_pos, "energy_neg": ch2_neg,
+                    **ch2_energy,
                     "nom_voltage": ch2_nom_v, "nom_current": ch2_nom_i
                 }
             }
@@ -1309,12 +1344,7 @@ def build_tariff_schedule_registers(periods):
 
 
 def write_tariff_schedule(port, slave, baud, parity, periods):
-    """Записывает тарифное расписание и проверяет записанные регистры.
-
-    Регистр A012 намеренно не изменяется: разработчик подтвердил,
-    что для настройки расписания достаточно разблокировки A000
-    и записи блока A013–A02E.
-    """
+    """Записывает и проверяет тарифное расписание и количество периодов."""
     device = None
 
     try:
@@ -1356,6 +1386,20 @@ def write_tariff_schedule(port, slave, baud, parity, periods):
                 "Счётчик вернул данные, отличающиеся от отправленного "
                 "тарифного расписания.",
             )
+
+        device.write_register(
+            REG_TARIFF_PERIOD_COUNT,
+            TARIFF_SCHEDULE_RECORD_COUNT,
+            functioncode=6,
+        )
+        time.sleep(0.2)
+
+        written_count = device.read_register(
+            REG_TARIFF_PERIOD_COUNT,
+            functioncode=3,
+        )
+        if written_count != TARIFF_SCHEDULE_RECORD_COUNT:
+            return False, "Счётчик не подтвердил запись 14 тарифных периодов."
 
         return True, "Тарифное расписание записано и проверено."
 

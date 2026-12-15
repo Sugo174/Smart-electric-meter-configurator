@@ -61,6 +61,7 @@ from device import (
     sync_device_with_pc_time,
     read_device_parameters,
     read_device_parameters_dual,
+    read_tariff_energy,
     clear_device_energy,
     read_device_settings_params,
     write_max_current,
@@ -145,6 +146,9 @@ TRANSLATIONS = {
         "lbl_technical_firmware": "Тех. версия ПО",
         "lbl_firmware_build_date": "Дата компиляции тех. ПО",
         "lbl_current_tariff": "Текущий тариф",
+        "tariff_energy_title": "Электроэнергия по тарифам",
+        "tariff_energy_tariff": "Тариф",
+        "tariff_energy_total": "Итого",
 
         # Вкладка "Соединение"
         "lbl_com_port": "COM-порт:",
@@ -410,6 +414,9 @@ TRANSLATIONS = {
         "lbl_technical_firmware": "Technical firmware version",
         "lbl_firmware_build_date": "Firmware build date",
         "lbl_current_tariff": "Current tariff",
+        "tariff_energy_title": "Energy by tariff",
+        "tariff_energy_tariff": "Tariff",
+        "tariff_energy_total": "Total",
 
         # Connection tab
         "lbl_com_port": "COM Port",
@@ -674,6 +681,9 @@ TRANSLATIONS = {
         "lbl_technical_firmware": "技术固件版本",
         "lbl_firmware_build_date": "固件编译日期",
         "lbl_current_tariff": "当前费率",
+        "tariff_energy_title": "分费率电能",
+        "tariff_energy_tariff": "费率",
+        "tariff_energy_total": "合计",
 
         # 连接选项卡
         "lbl_com_port": "COM端口",
@@ -1229,6 +1239,20 @@ def set_language(lang_code):
     tariff_schedule_label.configure(text=tr("lbl_tariff_schedule"))
     tariff_schedule_button.configure(text=tr("btn_tariff_schedule"))
 
+    for field, key in (
+        ("tariff", "tariff_energy_tariff"),
+        ("energy_abs", "lbl_abs"),
+        ("energy_pos", "lbl_pos"),
+        ("energy_neg", "lbl_neg"),
+    ):
+        caption = tr(key).rstrip(":：")
+        if field != "tariff":
+            caption += f", {tr('unit_kwh')}"
+        tariff_energy_headings[field].configure(text=caption)
+
+    tariff_energy_title.configure(text=tr("tariff_energy_title"))
+    _refresh_tariff_energy()
+
     # 3. Пересоздаём динамические вкладки
     global ui_rebuild_in_progress
     ui_rebuild_in_progress = True  # Приостанавливаем фоновый опрос
@@ -1591,6 +1615,8 @@ def _time_reader_worker():
     next_param_read = time.time() + 1
     next_settings_read = time.time() + 2
     next_tariff_read = 0
+    next_tariff_energy_read = 0
+    tariff_energy_rows = {}
     next_info_read = time.time() + 2
     consecutive_read_errors = 0
     max_consecutive_read_errors = 3
@@ -1633,6 +1659,24 @@ def _time_reader_worker():
                 else:
                     success, params = read_device_parameters_dual(conn["port"], conn["slave"], conn["baud"], conn["parity"])
                 if success:
+                    if now >= next_tariff_energy_read:
+                        try:
+                            tariff_energy_rows = read_tariff_energy(
+                                conn["port"], conn["slave"], conn["baud"],
+                                conn["parity"], device_type,
+                            )
+                        except (OSError, ValueError):
+                            tariff_energy_rows = {}
+                        next_tariff_energy_read = time.time() + 15
+
+                    if device_type == "single":
+                        params["tariff_energy"] = tariff_energy_rows.get("ch1", ())
+                    else:
+                        for channel in ("ch1", "ch2"):
+                            params[channel]["tariff_energy"] = tariff_energy_rows.get(
+                                channel, ()
+                            )
+
                     param_update_queue.put((reading_started_at, params))
                 else:
                     raise Exception("Потеряна связь при чтении параметров")
@@ -2807,6 +2851,82 @@ def _refresh_electrical_values(params):
             label.config(text=f"{value:.{decimals}f} {tr(unit)}")
 
 
+def _draw_tariff_energy_switch():
+    canvas = tariff_energy_switch
+    canvas.delete("all")
+
+    def rounded_rect(x1, y1, x2, y2, radius, fill, outline):
+        canvas.create_polygon(
+            x1 + radius, y1, x2 - radius, y1, x2, y1,
+            x2, y1 + radius, x2, y2 - radius, x2, y2,
+            x2 - radius, y2, x1 + radius, y2, x1, y2,
+            x1, y2 - radius, x1, y1 + radius, x1, y1,
+            smooth=True, splinesteps=16, fill=fill, outline=outline,
+        )
+
+    focused = canvas.focus_get() == canvas
+    rounded_rect(1, 1, 219, 38, 8, "#E0F7ED", "#007A5E" if focused else "#9DE4C0")
+    selected = tariff_energy_channel.get()
+    active_x = 4 if selected == "ch1" else 111
+    rounded_rect(active_x, 4, active_x + 105, 35, 6, "#009975", "#009975")
+    for x, channel, key in (
+        (56, "ch1", "lbl_channel_a"), (164, "ch2", "lbl_channel_b")
+    ):
+        canvas.create_text(
+            x, 19, text=tr(key), font=("Segoe UI", 9, "bold"),
+            fill="#FFFFFF" if channel == selected else "#53616A",
+        )
+
+
+def _select_tariff_energy_channel(channel):
+    tariff_energy_channel.set(channel)
+    _refresh_tariff_energy()
+    return "break"
+
+
+def _click_tariff_energy_channel(event):
+    tariff_energy_switch.focus_set()
+    return _select_tariff_energy_channel("ch1" if event.x < 110 else "ch2")
+
+
+def _refresh_tariff_energy():
+    dual = device_type == "dual"
+    if dual:
+        if not tariff_energy_switch.winfo_manager():
+            tariff_energy_switch.pack(before=tariff_energy_table)
+        _draw_tariff_energy_switch()
+    else:
+        tariff_energy_switch.pack_forget()
+        tariff_energy_channel.set("ch1")
+
+    params = latest_parameters or {}
+    if dual:
+        params = params.get(tariff_energy_channel.get(), {})
+    if not conn or _virtual_connection():
+        params = {}
+
+    decimals = (latest_verification_settings or {}).get("decimal_places")
+    if decimals not in ENERGY_DECIMAL_PLACES:
+        decimals = 2
+
+    rows = params.get("tariff_energy", ())
+    fields = ("energy_abs", "energy_pos", "energy_neg")
+    for index in range(5):
+        if index == 4:
+            caption = tr("tariff_energy_total")
+            row = params
+        else:
+            caption = f"T{index + 1}"
+            row = rows[index] if index < len(rows) else {}
+
+        values = tuple(
+            f"{row[field]:.{decimals}f}" if field in row else "—"
+            for field in fields
+        )
+        for label, value in zip(tariff_energy_cells[index], (caption, *values)):
+            label.configure(text=value)
+
+
 def _check_param_queue():
     """Обрабатывает очередь обновления параметров. Гарантирует непрерывный цикл."""
     global latest_parameters
@@ -2888,6 +3008,7 @@ def _check_param_queue():
                         param_ch2_nom_v_label.config(text=f"{params['ch2']['nom_voltage']:.0f} {tr('unit_v')}")
                     if param_ch2_nom_i_label and param_ch2_nom_i_label.winfo_exists():
                         param_ch2_nom_i_label.config(text=f"{params['ch2']['nom_current']:.0f} {tr('unit_a')}")
+            _refresh_tariff_energy()
     except queue.Empty:
         pass
     except Exception:
@@ -6326,6 +6447,48 @@ tariff_title = ttk.Label(tariff_panel, text=tr("lbl_current_tariff"), style="Emi
 tariff_title.pack()
 active_tariff_label = ttk.Label(tariff_panel, text="—", font=("Consolas", 24), anchor="center")
 active_tariff_label.pack(pady=(6, 0))
+
+tariff_energy_section = ttk.Frame(tariff_panel, style="Emis.Card.TFrame")
+tariff_energy_section.pack(pady=(14, 0), fill="x")
+tariff_energy_title = ttk.Label(tariff_energy_section, style="Emis.Heading.TLabel")
+tariff_energy_title.pack(pady=(0, 6))
+
+tariff_energy_channel = tk.StringVar(value="ch1")
+tariff_energy_switch = tk.Canvas(
+    tariff_energy_section, width=220, height=39, background="#FFFFFF",
+    highlightthickness=0, borderwidth=0, cursor="hand2", takefocus=True,
+)
+tariff_energy_switch.bind("<Button-1>", _click_tariff_energy_channel)
+tariff_energy_switch.bind("<Left>", lambda event: _select_tariff_energy_channel("ch1"))
+tariff_energy_switch.bind("<Right>", lambda event: _select_tariff_energy_channel("ch2"))
+tariff_energy_switch.bind("<space>", lambda event: _select_tariff_energy_channel(
+    "ch2" if tariff_energy_channel.get() == "ch1" else "ch1"
+))
+tariff_energy_switch.bind("<FocusIn>", lambda event: _draw_tariff_energy_switch())
+tariff_energy_switch.bind("<FocusOut>", lambda event: _draw_tariff_energy_switch())
+
+tariff_energy_table = tk.Frame(tariff_energy_section, background="#CBD7D5")
+tariff_energy_table.pack(pady=(6, 0), fill="x")
+
+tariff_energy_headings = {}
+tariff_energy_cells = [[] for _ in range(5)]
+for column, (field, width) in enumerate((
+    ("tariff", 64),
+    ("energy_abs", 130),
+    ("energy_pos", 115),
+    ("energy_neg", 115),
+)):
+    tariff_energy_table.grid_columnconfigure(column, minsize=width, weight=1)
+    heading = ttk.Label(tariff_energy_table, anchor="center", padding=(6, 4))
+    heading.grid(row=0, column=column, sticky="nsew", padx=(1, 0), pady=(1, 0))
+    tariff_energy_headings[field] = heading
+
+    for index, cells in enumerate(tariff_energy_cells):
+        label = ttk.Label(tariff_energy_table, anchor="center", padding=(6, 3))
+        label.grid(row=index + 1, column=column, sticky="nsew", padx=(1, 0), pady=(1, 0))
+        cells.append(label)
+
+tariff_energy_table.configure(padx=1, pady=1)
 
 tariff_actions = ttk.Frame(tariff_panel)
 tariff_actions.pack(pady=(20, 0))
