@@ -6775,59 +6775,50 @@ request_interval_button.pack(side="left")
 
 
 # Два столбца: параметры слева, тип счётчика справа
-content_frame = ttk.Frame(tab_conn, padding=(22, 16), style="Emis.Card.TFrame")
+content_frame = tk.Frame(tab_conn, background=emis_background)
 content_frame.pack(padx=12, pady=(20, 12))
 
 # Левая колонка: параметры устройства
-left_frame = tk.Frame(content_frame)
-left_frame.pack(side="left", fill="y", expand=True)
+left_frame = ttk.Frame(content_frame, padding=(20, 16), style="Emis.Card.TFrame")
+left_frame.grid(row=0, column=0, sticky="nsew", padx=(0, 10))
 lbl_modbus_title = ttk.Label(left_frame, text=tr("lbl_modbus_params"), style="Emis.Heading.TLabel")
-lbl_modbus_title.pack(anchor="w", pady=(0, 5))
+lbl_modbus_title.pack(pady=(0, 12))
+modbus_form = ttk.Frame(left_frame)
+modbus_form.pack()
 
 # Адрес
-row_addr = tk.Frame(left_frame)
-row_addr.pack(fill="x", pady=2)
-lbl_address = tk.Label(row_addr, text=tr("lbl_address"))
-lbl_address.pack(side="left")
+lbl_address = ttk.Label(modbus_form, foreground="#53645F", text=tr("lbl_address"))
+lbl_address.grid(row=1, column=0, sticky="e", padx=(0, 8), pady=4)
 addr_var = tk.StringVar(value="1")
 addr_combo = ttk.Entry(
-    row_addr, textvariable=addr_var, width=8, validate="key",
+    modbus_form, textvariable=addr_var, width=6, validate="key",
     validatecommand=(root.register(lambda value: not value or _valid_modbus_address(value)), "%P"),
 )
-addr_combo.pack(side="right")
+addr_combo.grid(row=1, column=1, sticky="ew", pady=4)
 
 # Скорость
-row_speed = tk.Frame(left_frame)
-row_speed.pack(fill="x", pady=2)
-lbl_baud = tk.Label(row_speed, text=tr("lbl_baud"))
-lbl_baud.pack(side="left")
+lbl_baud = ttk.Label(modbus_form, foreground="#53645F", text=tr("lbl_baud"))
+lbl_baud.grid(row=2, column=0, sticky="e", padx=(0, 8), pady=4)
 speed_var = tk.StringVar(value=str(9600))
-speed_combo = ttk.Combobox(row_speed, textvariable=speed_var, values=[str(v) for v in BAUD_VALUES], state="readonly", width=8)
-speed_combo.pack(side="right")
+speed_combo = ttk.Combobox(modbus_form, textvariable=speed_var, values=[str(v) for v in BAUD_VALUES], state="readonly", width=6)
+speed_combo.grid(row=2, column=1, sticky="ew", pady=4)
 
 # Чётность
-row_parity = tk.Frame(left_frame)
-row_parity.pack(fill="x", pady=2)
-lbl_parity = tk.Label(row_parity, text=tr("lbl_parity"))
-lbl_parity.pack(side="left")
+lbl_parity = ttk.Label(modbus_form, foreground="#53645F", text=tr("lbl_parity"))
+lbl_parity.grid(row=3, column=0, sticky="e", padx=(0, 8), pady=4)
 parity_var = tk.StringVar(value="Even")
-parity_combo = ttk.Combobox(row_parity, textvariable=parity_var, values=PARITY_LIST, state="readonly", width=8)
-parity_combo.pack(side="right")
+parity_combo = ttk.Combobox(modbus_form, textvariable=parity_var, values=PARITY_LIST, state="readonly", width=6)
+parity_combo.grid(row=3, column=1, sticky="ew", pady=4)
 
 write_btn = ttk.Button(left_frame, text="Записать", command=write_settings, style="Emis.Primary.TButton", state="disabled")
-write_btn.pack(pady=10)
+write_btn.pack(pady=(12, 0))
 
-# Вертикальный разделитель
-separator = tk.Frame(content_frame, width=1, bg="#CBD7D5")
-separator.pack(side="left", fill="y", padx=18)
-
-# Правая колонка: тип счётчика
-right_frame = tk.Frame(content_frame)
-right_frame.pack(side="left", fill="y", expand=True)
+right_frame = ttk.Frame(content_frame, padding=(20, 16), style="Emis.Card.TFrame")
+right_frame.grid(row=0, column=1, sticky="nsew")
 
 # Надпись "Тип подключаемого счётчика:" — жирным
 type_label_title = ttk.Label(right_frame, text=tr("lbl_device_type"), style="Emis.Heading.TLabel")
-type_label_title.pack(anchor="w", pady=(0, 5))
+type_label_title.pack(anchor="center", pady=(0, 8))
 
 # Контейнер для картинки и текста
 type_display_container = tk.Frame(right_frame)
