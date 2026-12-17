@@ -2410,12 +2410,14 @@ def _open_verification():
     verification_window = window
     global verification_poll_active
     verification_poll_active = True
+    _refresh_request_interval_display()
     _on_poll_tab_changed()
 
     def restore_poll_interval(event):
         global verification_poll_active
         if event.widget is window:
             verification_poll_active = False
+            _refresh_request_interval_display()
             _on_poll_tab_changed()
 
     window.bind("<Destroy>", restore_poll_interval, add="+")
@@ -3253,9 +3255,7 @@ def _activate_meter_connection(result, meter_type, *, confirmed):
     create_parameters_tab()
     create_settings_tab()
     set_buttons_state("normal")
-    virtual = _virtual_connection()
-    request_interval_display.configure(text="—" if virtual else str(applied_interval_ms))
-    request_interval_button.configure(state="disabled" if virtual else "normal")
+    _refresh_request_interval_display()
     connect_btn.config(state="disabled")
     refresh_btn.config(state="disabled")
     disconnect_btn.config(state="normal")
@@ -3478,8 +3478,7 @@ def disconnect_device(show_message=False):
     _stop_measurement()
     is_device_ready = False
     set_buttons_state("disabled")
-    request_interval_display.configure(text=str(applied_interval_ms))
-    request_interval_button.configure(state="normal")
+    _refresh_request_interval_display()
 
     if connect_btn:
         connect_btn.config(state="normal")
@@ -6694,8 +6693,16 @@ request_interval_display = tk.Label(
 request_interval_display.pack(side="left", padx=(0, 6))
 
 
+def _refresh_request_interval_display():
+    virtual = _virtual_connection()
+    verifying = verification_poll_active and conn is not None
+    interval = MODBUS_DEFAULT_REQUEST_INTERVAL_MS if verifying else applied_interval_ms
+    request_interval_display.configure(text="—" if virtual else str(interval))
+    request_interval_button.configure(state="disabled" if virtual or verifying else "normal")
+
+
 def _edit_request_interval():
-    if _virtual_connection():
+    if _virtual_connection() or (verification_poll_active and conn is not None):
         return
 
     dialog = tk.Toplevel(root, background=emis_background)
