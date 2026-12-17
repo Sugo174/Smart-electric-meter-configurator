@@ -865,11 +865,11 @@ def read_device_settings_params(port, slave, baud, parity, device_type):
 
             # Порог чувствительности напряжения (0xA00D)
             sens_v_reg = dev.read_register(0xA00D, functioncode=3)
-            sens_v = sens_v_reg * 0.1
+            sens_v = sens_v_reg / 100
 
             # Порог чувствительности тока (0xA00E)
             sens_i_reg = dev.read_register(0xA00E, functioncode=3)
-            sens_i = sens_i_reg * 0.1
+            sens_i = sens_i_reg / 100
 
             # Отображение десятичных знаков (0xA011)
             decimal_places = dev.read_register(0xA011, functioncode=3)
@@ -883,6 +883,17 @@ def read_device_settings_params(port, slave, baud, parity, device_type):
             
             if device_type == "dual":
                 result["max_current_b"] = max_i_b
+
+            voltage_addresses = (
+                (("nom_voltage_a", 0x2048), ("nom_voltage_b", 0x204A))
+                if device_type == "dual" else (("nom_voltage_a", 0x001A),)
+            )
+            for field, address in voltage_addresses:
+                try:
+                    high, low = dev.read_registers(address, 2, functioncode=3)
+                except minimalmodbus.ModbusException:
+                    continue
+                result[field] = ((high << 16) | low) / 100
 
             # Постоянная импульсного выхода первого канала, U32.
             pulse_regs = dev.read_registers(
@@ -1197,7 +1208,7 @@ def write_sensitivity_voltage(port, slave, baud, parity, value):
     dev = None
 
     try:
-        raw_value = int(value / 0.1)
+        raw_value = round(value * 100)
 
         dev = make_instrument(port, slave, baud, PARITY_MAP[parity])
 
@@ -1225,7 +1236,7 @@ def write_sensitivity_current(port, slave, baud, parity, value):
     dev = None
 
     try:
-        raw_value = int(value / 0.1)
+        raw_value = round(value * 100)
 
         dev = make_instrument(port, slave, baud, PARITY_MAP[parity])
 
@@ -1356,6 +1367,7 @@ def read_device_export(port, slave, baud, parity, device_type):
         "Настройки прибора": {
             "Число каналов": 2 if device_type == "dual" else 1,
             "Каналы": channels,
+            "Единица порогов": "%",
             "Порог чувствительности напряжения, %": settings["sens_voltage"],
             "Порог чувствительности тока, %": settings["sens_current"],
             "Десятичные знаки энергии на дисплее": settings["decimal_places"],

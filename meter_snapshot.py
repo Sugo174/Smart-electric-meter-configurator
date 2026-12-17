@@ -56,4 +56,11 @@ def load_snapshot(path):
     data = json.loads(payload)
     if not isinstance(data, dict) or data.get("Версия формата") != 2:
         raise ValueError("Версия данных в выгрузке не поддерживается.")
+    settings = data.get('Настройки прибора')
+    if isinstance(settings, dict) and 'Единица порогов' not in settings:
+        for field in ('Порог чувствительности напряжения, %', 'Порог чувствительности тока, %'):
+            value = settings.get(field)
+            if type(value) in (int, float):
+                settings[field] = value / 10
+        settings['Единица порогов'] = "%"
     return data

@@ -36,12 +36,13 @@ class VirtualMeter:
             raise ValueError("Год в выгрузке находится вне диапазона счётчика.")
         self._clock_started = monotonic()
         self.serial = SimpleNamespace(close=lambda: None, is_open=True)
+        sensitivity_register_scale = 100 if settings.get("Единица порогов") == "%" else 10
         self._words = {
             REG_LOCAL_ADDR: self.slave,
             REG_BAUD_CODE: BAUD_CODE_FROM_VAL[self.baud],
             REG_PARITY: PARITY_STR_TO_VAL[self.parity],
-            0xA00D: round(float(settings["Порог чувствительности напряжения, %"]) * 10),
-            0xA00E: round(float(settings["Порог чувствительности тока, %"]) * 10),
+            0xA00D: round(float(settings["Порог чувствительности напряжения, %"]) * sensitivity_register_scale),
+            0xA00E: round(float(settings["Порог чувствительности тока, %"]) * sensitivity_register_scale),
             0xA011: int(settings["Десятичные знаки энергии на дисплее"]),
             0xA00B: int(snapshot.get("Дополнительные регистры", {})
                         .get("Знак действительных значений", {}).get("Слово регистра", 0)),

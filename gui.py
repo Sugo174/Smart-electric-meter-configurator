@@ -348,6 +348,8 @@ TRANSLATIONS = {
         "dlg_sens_voltage_prompt": "Введите порог чувствительности напряжения (%):",
         "dlg_sens_current": "Порог чувствительности тока",
         "dlg_sens_current_prompt": "Введите порог чувствительности тока (%):",
+        "dlg_sens_voltage_equivalent": "Пересчёт порога в В:",
+        "dlg_sens_current_equivalent": "Пересчёт порога в А:",
         "dlg_value_written": "Значение записано",
         "dlg_write_failed": "Ошибка записи",
         "dlg_input_error": "Ошибка",
@@ -620,6 +622,8 @@ TRANSLATIONS = {
         "dlg_sens_voltage_prompt": "Enter voltage sensitivity threshold (%):",
         "dlg_sens_current": "Current Sensitivity",
         "dlg_sens_current_prompt": "Enter current sensitivity threshold (%):",
+        "dlg_sens_voltage_equivalent": "Threshold in volts:",
+        "dlg_sens_current_equivalent": "Threshold in amps:",
         "dlg_value_written": "Value written",
         "dlg_write_failed": "Write failed",
         "dlg_input_error": "Error",
@@ -888,6 +892,8 @@ TRANSLATIONS = {
         "dlg_sens_voltage_prompt": "输入电压灵敏度阈值 (%):",
         "dlg_sens_current": "电流灵敏度",
         "dlg_sens_current_prompt": "输入电流灵敏度阈值 (%):",
+        "dlg_sens_voltage_equivalent": "折算阈值（V）：",
+        "dlg_sens_current_equivalent": "折算阈值（A）：",
         "dlg_value_written": "值已写入",
         "dlg_write_failed": "写入失败",
         "dlg_input_error": "错误",
@@ -4785,6 +4791,26 @@ def widget_exists(w):
         return False
 
 
+def _threshold_equivalent(settings, quantity, percent):
+    base_key = "nom_voltage" if quantity == "voltage" else "max_current"
+    unit = tr("unit_v" if quantity == "voltage" else "unit_a")
+    bases = [settings.get(f"{base_key}_{channel}") for channel in ("a", "b")]
+    shown = [f"{base * percent / 100:.4f}".rstrip("0").rstrip(".") if base else None for base in bases]
+    a, b = shown
+    if a is None and b is None:
+        return "—"
+    if device_type != "dual" or (a == b and a is not None):
+        return f"{a} {unit}"
+    values = [f"{channel}: {value} {unit}" for channel, value in zip(("A", "B"), shown) if value is not None]
+    return " / ".join(values)
+
+
+def _threshold_display(settings, quantity):
+    percent = settings[f"sens_{quantity}"]
+    equivalent = _threshold_equivalent(settings, quantity, percent)
+    return f"{percent:.2f} {tr('unit_percent')} ({equivalent})"
+
+
 def _check_settings_queue():
     """Обрабатывает очередь обновления настроек."""
     global latest_verification_settings, latest_tariff_periods
@@ -4855,8 +4881,10 @@ def _check_settings_queue():
                         settings_max_i_b_label.config(text=f"{settings['max_current_b']:.0f} {tr('unit_a')}")
                     else:
                         settings_max_i_b_label.config(text=tr("status_disconnected"))
-                if settings_sens_v_label: settings_sens_v_label.config(text=f"{settings['sens_voltage']:.1f} {tr('unit_percent')}")
-                if settings_sens_i_label: settings_sens_i_label.config(text=f"{settings['sens_current']:.1f} {tr('unit_percent')}")
+                if settings_sens_v_label:
+                    settings_sens_v_label.config(text=_threshold_display(settings, "voltage"))
+                if settings_sens_i_label:
+                    settings_sens_i_label.config(text=_threshold_display(settings, "current"))
 
                 # Безопасное обновление Combobox (избегаем ошибки 'popdown')
                 try:
@@ -5236,9 +5264,8 @@ def _on_change_sens_voltage():
     stop_time_reader()
     time.sleep(0.3)
 
-    current_text = settings_sens_v_label.cget("text")
-    try: current_val = float(current_text.replace(" " + tr("unit_percent"), "").replace(",", "."))
-    except: current_val = 0
+    settings = latest_verification_settings or {}
+    current_val = settings.get("sens_voltage", 0)
 
     dialog = tk.Toplevel(root)
     dialog.title(tr("dlg_sens_voltage"))
@@ -5261,6 +5288,21 @@ def _on_change_sens_voltage():
     entry.pack(pady=5)
     entry.focus()
     entry.select_range(0, 'end')
+
+    preview = ttk.Label(dialog, foreground="#00664D")
+    preview.pack(pady=(4, 0))
+
+    def update_preview(*_args):
+        try:
+            percent = float(value_var.get().replace(",", "."))
+        except ValueError:
+            equivalent = "—"
+        else:
+            equivalent = _threshold_equivalent(settings, "voltage", percent)
+        preview.configure(text=f"{tr('dlg_sens_voltage_equivalent')} {equivalent}")
+
+    value_var.trace_add("write", update_preview)
+    update_preview()
 
     def on_ok():
         try:
@@ -5307,9 +5349,8 @@ def _on_change_sens_current():
     stop_time_reader()
     time.sleep(0.3)
 
-    current_text = settings_sens_i_label.cget("text")
-    try: current_val = float(current_text.replace(" " + tr("unit_percent"), "").replace(",", "."))
-    except: current_val = 0
+    settings = latest_verification_settings or {}
+    current_val = settings.get("sens_current", 0)
 
     dialog = tk.Toplevel(root)
     dialog.title(tr("dlg_sens_current"))
@@ -5332,6 +5373,21 @@ def _on_change_sens_current():
     entry.pack(pady=5)
     entry.focus()
     entry.select_range(0, 'end')
+
+    preview = ttk.Label(dialog, foreground="#00664D")
+    preview.pack(pady=(4, 0))
+
+    def update_preview(*_args):
+        try:
+            percent = float(value_var.get().replace(",", "."))
+        except ValueError:
+            equivalent = "—"
+        else:
+            equivalent = _threshold_equivalent(settings, "current", percent)
+        preview.configure(text=f"{tr('dlg_sens_current_equivalent')} {equivalent}")
+
+    value_var.trace_add("write", update_preview)
+    update_preview()
 
     def on_ok():
         try:
