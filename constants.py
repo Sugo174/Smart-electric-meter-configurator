@@ -11,6 +11,8 @@
 
 # Версия приложения. Изменяется один раз перед каждым новым релизом.
 APP_VERSION = "1.14"
+APP_NAME_RU = "ЭМИС-Интегратор MODBUS"
+APP_EXE_NAME = f"{APP_NAME_RU} V{APP_VERSION}"
 
 # =============================================================================
 # 1. Адреса регистров ModBus (в формате HEX)
@@ -151,3 +153,8 @@ ENERGY_DECIMAL_PLACES = (0, 2, 3)
 
 # Регистр очистки всех данных энергии
 REG_ENERGY_CLEAR = 0xB000
+
+
+def max_modbus_address(device_type=None):
+    """Leave room for the second address of a dual-channel meter."""
+    return 254 if device_type == "dual" else 255

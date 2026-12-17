@@ -16,11 +16,13 @@
 import minimalmodbus
 import serial
 import time
+from threading import Lock, local
 import datetime
 
 from virtual_meter import VirtualMeter
 
 from constants import (
+    max_modbus_address,
     REG_EN_PROG,
     REG_LOCAL_ADDR,
     REG_BAUD_CODE,
@@ -78,6 +80,69 @@ def list_com_ports():
     )
 
 
+MODBUS_MIN_REQUEST_INTERVAL_MS = 50
+MODBUS_DEFAULT_REQUEST_INTERVAL_MS = 50
+MODBUS_SCAN_INTERVAL_MS = 5
+# The probe reply is seven bytes. Allow more receive time at lower baud rates.
+MODBUS_SCAN_TIMEOUT_BY_BAUD = {
+    1200: 0.100,
+    2400: 0.070,
+    4800: 0.050,
+    9600: 0.040,
+    19200: 0.035,
+}
+MODBUS_SCAN_CONFIRM_TIMEOUT = 0.150
+_modbus_request_interval_ms = MODBUS_DEFAULT_REQUEST_INTERVAL_MS
+_modbus_port_locks = {}
+_modbus_port_locks_guard = Lock()
+_modbus_completed_at = {}
+_modbus_poll_context = local()
+
+
+def set_modbus_request_interval_ms(interval_ms):
+    if type(interval_ms) is not int or interval_ms < MODBUS_MIN_REQUEST_INTERVAL_MS:
+        raise ValueError(f"Minimum Modbus interval is {MODBUS_MIN_REQUEST_INTERVAL_MS} ms")
+    global _modbus_request_interval_ms
+    _modbus_request_interval_ms = interval_ms
+
+
+def set_modbus_poll_cancelled(cancelled, *, fast=False):
+    """Provide a cancellation check for background reads on this thread."""
+    _modbus_poll_context.cancelled = cancelled
+    _modbus_poll_context.fast = fast
+
+
+class _PacedInstrument(minimalmodbus.Instrument):
+    request_interval_override_ms = None
+
+    def _communicate(self, request, number_of_bytes_to_read):
+        """Keep a minimum gap between transactions on the same COM port."""
+        port = self.serial.port.upper()
+        with _modbus_port_locks_guard:
+            if port not in _modbus_port_locks:
+                _modbus_port_locks[port] = Lock()
+            lock = _modbus_port_locks[port]
+
+        with lock:
+            cancelled = getattr(_modbus_poll_context, "cancelled", None)
+            while True:
+                if cancelled is not None and cancelled():
+                    raise OSError("Background poll cancelled")
+                interval_ms = self.request_interval_override_ms or (
+                    MODBUS_DEFAULT_REQUEST_INTERVAL_MS
+                    if getattr(_modbus_poll_context, "fast", False)
+                    else _modbus_request_interval_ms
+                )
+                remaining = _modbus_completed_at.get(port, float("-inf")) + interval_ms / 1000 - time.monotonic()
+                if remaining <= 0:
+                    break
+                time.sleep(min(remaining, 0.05))
+            try:
+                return super()._communicate(request, number_of_bytes_to_read)
+            finally:
+                _modbus_completed_at[port] = time.monotonic()
+
+
 def make_instrument(port, slave, baud, parity_letter):
     """
     Создаёт и настраивает объект minimalmodbus.Instrument для работы с устройством.
@@ -92,7 +157,7 @@ def make_instrument(port, slave, baud, parity_letter):
     """
     if isinstance(port, VirtualMeter):
         return port.connect(slave, baud, parity_letter)
-    dev = minimalmodbus.Instrument(port, slave, mode=minimalmodbus.MODE_RTU)
+    dev = _PacedInstrument(port, slave, mode=minimalmodbus.MODE_RTU)
     dev.serial.baudrate = baud
     dev.serial.bytesize = 8
     dev.serial.parity = parity_letter  
@@ -248,10 +313,11 @@ def registers_to_i32(registers):
 # Все функции изолированы, не имеют побочных эффектов и безопасны для вызова.
 # =============================================================================
 
-def scan_device(port, preferred_slave, preferred_baud, preferred_parity, *, cancelled=None, progress=None):
+def scan_device(port, preferred_slave, preferred_baud, preferred_parity, *, cancelled=None, progress=None, selected_only=False):
     """Сканирует COM-порт. Возвращает РЕАЛЬНЫЕ параметры, читая 0xA004."""    
-    if not 1 <= preferred_slave <= 254:
-        return False, "Modbus address must be between 1 and 254."
+    maximum_address = max_modbus_address()
+    if not 1 <= preferred_slave <= maximum_address:
+        return False, f"Modbus address must be between 1 and {maximum_address}."
     if not port or port == "(нет портов)":
         return False, "COM-порт не выбран"
 
@@ -268,18 +334,25 @@ def scan_device(port, preferred_slave, preferred_baud, preferred_parity, *, canc
     pairs = [(baud, parity) for parity in parities for baud in try_bauds]
 
     def candidates():
+        if selected_only:
+            yield preferred_baud, preferred_parity, preferred_slave
+            return
+        priority_addresses = tuple(dict.fromkeys((preferred_slave, 1, 254, maximum_address)))
+        for address in priority_addresses:
+            for baud, parity in pairs:
+                yield baud, parity, address
         for baud, parity in pairs:
-            yield baud, parity, preferred_slave
-        for baud, parity in pairs:
-            for address in range(1, 255):
-                if address != preferred_slave:
+            for address in range(1, maximum_address + 1):
+                if address not in priority_addresses:
                     yield baud, parity, address
 
     best_match = None
     dev = None
     try:
         dev = make_instrument(port, preferred_slave, preferred_baud, PARITY_MAP[preferred_parity])
-        dev.serial.timeout = 0.15
+        dev.request_interval_override_ms = (
+            MODBUS_DEFAULT_REQUEST_INTERVAL_MS if selected_only else MODBUS_SCAN_INTERVAL_MS
+        )
         current_pair = (preferred_baud, preferred_parity)
         for attempt, (baud, parity, address) in enumerate(candidates(), start=1):
             if cancelled is not None and cancelled.is_set():
@@ -289,12 +362,18 @@ def scan_device(port, preferred_slave, preferred_baud, preferred_parity, *, canc
                 dev.serial.parity = PARITY_MAP[parity]
                 current_pair = baud, parity
             dev.address = address
+            dev.serial.timeout = (
+                MODBUS_SCAN_CONFIRM_TIMEOUT
+                if selected_only
+                else MODBUS_SCAN_TIMEOUT_BY_BAUD.get(baud, MODBUS_SCAN_CONFIRM_TIMEOUT)
+            )
             if progress is not None:
-                progress(baud, parity, address, attempt, len(pairs) * 254)
+                progress(baud, parity, address, attempt, 1 if selected_only else len(pairs) * maximum_address)
             try:
                 dev.read_register(REG_LOCAL_ADDR, 0, functioncode=3)
                 if cancelled is not None and cancelled.is_set():
                     return False, ""
+                dev.serial.timeout = MODBUS_SCAN_CONFIRM_TIMEOUT
                 dev.read_register(REG_LOCAL_ADDR, 0, functioncode=3)
             except (minimalmodbus.ModbusException, ValueError):
                 continue
@@ -307,6 +386,8 @@ def scan_device(port, preferred_slave, preferred_baud, preferred_parity, *, canc
             dev.serial.close()
 
     if not best_match:
+        if selected_only:
+            return False, None
         return False, "Устройство не отвечает. Проверьте питание и подключение."
 
     found_baud, found_slave, found_parity_txt = best_match
@@ -316,6 +397,9 @@ def scan_device(port, preferred_slave, preferred_baud, preferred_parity, *, canc
     
     try:
         dev = make_instrument(port, found_slave, found_baud, PARITY_MAP[found_parity_txt])
+        dev.request_interval_override_ms = (
+            MODBUS_DEFAULT_REQUEST_INTERVAL_MS if selected_only else MODBUS_SCAN_INTERVAL_MS
+        )
         dev.serial.timeout = 0.2
         
         try: actual_slave = dev.read_register(REG_LOCAL_ADDR, 0, functioncode=3)
@@ -362,12 +446,13 @@ def detect_device_type(port, slave, baud, parity):
     raise ValueError(f"0xB00A–0xB00B: {pulse_constant}, 0x204A–0x204B: {nominal_voltage * 0.01:g} V")
 
 
-def write_device_settings(port, slave, baud, parity, new_slave, new_baud, new_parity):
+def write_device_settings(port, slave, baud, parity, new_slave, new_baud, new_parity, *, device_type=None):
     """
     Записывает адрес (0xA001), скорость (0xA002) и четность (0xA003/40963).
     """
-    if not 1 <= new_slave <= 254:
-        return False, "Modbus address must be between 1 and 254."
+    maximum_address = max_modbus_address(device_type)
+    if not 1 <= new_slave <= maximum_address:
+        return False, f"Modbus address must be between 1 and {maximum_address}."
 
     parity_letter = PARITY_MAP.get(new_parity, "E")
     new_code = BAUD_CODE_FROM_VAL.get(new_baud, 3)
@@ -438,6 +523,15 @@ def write_device_settings(port, slave, baud, parity, new_slave, new_baud, new_pa
                     f"В регистре адреса 0xA001 сейчас {previous_address}."
                 )
         return False, detail
+
+
+def check_meter_connection(port, slave, baud, parity):
+    """Check that the meter responds without reading a full tab."""
+    dev = make_instrument(port, slave, baud, PARITY_MAP[parity])
+    try:
+        dev.read_register(REG_LOCAL_ADDR, functioncode=3)
+    finally:
+        dev.serial.close()
 
 
 def read_device_time(port, slave, baud, parity):
@@ -567,7 +661,7 @@ def _read_energy_row(dev, offset=0):
     return values
 
 
-def read_tariff_energy(port, slave, baud, parity, device_type):
+def read_tariff_energy(port, slave, baud, parity, device_type, *, include_total=False):
     """Читает Т1–Т4 по доступным каналам."""
     if isinstance(port, VirtualMeter):
         return {}
@@ -584,7 +678,7 @@ def read_tariff_energy(port, slave, baud, parity, device_type):
             try:
                 readings[channel] = [
                     _read_energy_row(dev, offset)
-                    for offset in (2, 4, 6, 8)
+                    for offset in ((2, 4, 6, 8, 0) if include_total else (2, 4, 6, 8))
                 ]
             except minimalmodbus.ModbusException:
                 continue

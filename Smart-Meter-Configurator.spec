@@ -3,9 +3,8 @@ import os
 import runpy
 from pathlib import Path
 
-app_version = runpy.run_path(
-    str(Path(SPECPATH) / "constants.py")
-)["APP_VERSION"]
+app_constants = runpy.run_path(str(Path(SPECPATH) / "constants.py"))
+app_version = app_constants["APP_VERSION"]
 
 build_name = f"Smart-Meter-Configurator-v{app_version}"
 
@@ -33,7 +32,7 @@ exe = EXE(
     a.scripts,
     [],
     exclude_binaries=True,
-    name=build_name,
+    name=app_constants["APP_EXE_NAME"],
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,

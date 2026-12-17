@@ -7,6 +7,7 @@ from types import SimpleNamespace
 import minimalmodbus
 
 from constants import (
+    max_modbus_address,
     BAUD_CODE_FROM_VAL, BAUD_VAL_FROM_CODE, PARITY_MAP, PARITY_STR_TO_VAL, PARITY_VAL_TO_STR,
     REG_BAUD_CODE, REG_CURRENT, REG_CURRENT_CH1, REG_CURRENT_CH2, REG_LOCAL_ADDR, REG_PARITY,
     REG_POWER, REG_POWER_CH1, REG_POWER_CH2, REG_PULSE_CONSTANT_CH1, REG_PULSE_CONSTANT_CH2,
@@ -27,7 +28,7 @@ class VirtualMeter:
         self.slave = int(connection["Адрес Modbus"])
         self.baud = int(connection["Скорость, бит/с"])
         self.parity = connection["Чётность"]
-        if not 1 <= self.slave <= 254 or self.baud not in BAUD_CODE_FROM_VAL or self.parity not in PARITY_MAP:
+        if not 1 <= self.slave <= max_modbus_address(self.device_type) or self.baud not in BAUD_CODE_FROM_VAL or self.parity not in PARITY_MAP:
             raise ValueError("В выгрузке указаны неподдерживаемые параметры Modbus.")
 
         self._clock = datetime.fromisoformat(snapshot["Дата и время счётчика"])

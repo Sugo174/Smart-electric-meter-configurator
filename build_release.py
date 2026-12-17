@@ -9,7 +9,7 @@ import sys
 from tempfile import TemporaryDirectory
 import zipfile
 
-from constants import APP_VERSION
+from constants import APP_EXE_NAME, APP_VERSION
 
 
 PROJECT_ROOT = Path(__file__).resolve().parent
@@ -99,7 +99,7 @@ def main():
             cwd=PROJECT_ROOT, env=environment, check=True,
         )
 
-    executable_path = output_folder / f"{build_name}.exe"
+    executable_path = output_folder / f"{APP_EXE_NAME}.exe"
     if not executable_path.is_file():
         raise RuntimeError(
             f"Built executable not found: {executable_path}"

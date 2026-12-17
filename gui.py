@@ -33,7 +33,9 @@ from tkcalendar import Calendar
 
 # Локальные модули
 from constants import (
+    max_modbus_address,
     APP_VERSION,
+    APP_NAME_RU,
     BAUD_VALUES,
     PARITY_LIST,
     PULSE_CONSTANT_VALUES,
@@ -62,6 +64,11 @@ from device import (
     read_device_parameters,
     read_device_parameters_dual,
     read_tariff_energy,
+    check_meter_connection,
+    set_modbus_poll_cancelled,
+    set_modbus_request_interval_ms,
+    MODBUS_DEFAULT_REQUEST_INTERVAL_MS,
+    MODBUS_MIN_REQUEST_INTERVAL_MS,
     clear_device_energy,
     read_device_settings_params,
     write_max_current,
@@ -105,8 +112,8 @@ current_language = "ru"
 TRANSLATIONS = {
     "ru": {
         # Меню
-        "app_name": "ЭМИС-Интегратор MODBUS",
-        "invalid_modbus_address": "Введите адрес Modbus от 1 до 254.",
+        "app_name": APP_NAME_RU,
+        "invalid_modbus_address": "Введите адрес Modbus от 1 до {maximum}.",
         "menu_settings": "☰ Настройки программы",
         "menu_help": "Справка",
         "menu_read_emis_export": "Чтение выгрузки EMIS",
@@ -152,6 +159,10 @@ TRANSLATIONS = {
 
         # Вкладка "Соединение"
         "lbl_com_port": "COM-порт:",
+        "lbl_request_interval": "Интервал запроса, мс:",
+        "request_interval_hint": "Минимальный интервал — {value} мс.",
+        "request_interval_apply": "Применить",
+        "request_interval_cancel": "Отмена",
         "lbl_status": "Статус соединения:",
         "btn_refresh": "Обновить",
         "btn_connect": "Подключиться",
@@ -291,6 +302,7 @@ TRANSLATIONS = {
         "dlg_single": "Одноканальный",
         "dlg_dual": "Двухканальный",
         "dlg_search": "Поиск устройства",
+        "dlg_offer_auto_scan": 'Счётчик не ответил с выбранными параметрами Modbus.\n\nЗапустить автопоиск? Полная проверка может занять несколько минут.',
         "dlg_searching": "Поиск устройства",
         "dlg_connected": "Подключено",
         "dlg_connected_msg": "Подключено: СКВТ ЭЭ-977 {}\nАдрес: {}\nСкорость: {}\nЧётность: {}",
@@ -374,7 +386,7 @@ TRANSLATIONS = {
     "en": {
         # Menu
         "app_name": "EMIS-Integrator MODBUS",
-        "invalid_modbus_address": "Enter a Modbus address from 1 to 254.",
+        "invalid_modbus_address": "Enter a Modbus address from 1 to {maximum}.",
         "menu_settings": "☰ Program Settings",
         "menu_help": "Help",
         "menu_read_emis_export": "Read EMIS export",
@@ -420,6 +432,10 @@ TRANSLATIONS = {
 
         # Connection tab
         "lbl_com_port": "COM Port",
+        "lbl_request_interval": "Request interval, ms:",
+        "request_interval_hint": "Minimum interval is {value} ms.",
+        "request_interval_apply": "Apply",
+        "request_interval_cancel": "Cancel",
         "lbl_status": "Connection Status:",
         "btn_refresh": "Refresh",
         "btn_connect": "Connect",
@@ -558,6 +574,7 @@ TRANSLATIONS = {
         "dlg_single": "Single-Channel",
         "dlg_dual": "Dual-Channel",
         "dlg_search": "Searching Device",
+        "dlg_offer_auto_scan": 'The meter did not respond with the selected Modbus settings.\n\nStart automatic search? A full scan may take several minutes.',
         "dlg_searching": "Searching for device",
         "dlg_connected": "Connected",
         "dlg_write_params_warning": "Changing connection parameters will disconnect the device. Continue?",
@@ -641,7 +658,7 @@ TRANSLATIONS = {
     "zh": {
         # 菜单
         "app_name": "EMIS-Integrator MODBUS",
-        "invalid_modbus_address": "请输入 1 至 254 的 Modbus 地址。",
+        "invalid_modbus_address": "请输入 1 至 {maximum} 的 Modbus 地址。",
         "menu_settings": "☰ 程序设置",
         "menu_help": "帮助",
         "menu_read_emis_export": "读取 EMIS 导出文件",
@@ -687,6 +704,10 @@ TRANSLATIONS = {
 
         # 连接选项卡
         "lbl_com_port": "COM端口",
+        "lbl_request_interval": "请求间隔，毫秒:",
+        "request_interval_hint": "最短间隔为 {value} 毫秒。",
+        "request_interval_apply": "应用",
+        "request_interval_cancel": "取消",
         "lbl_status": "连接状态:",
         "btn_refresh": "刷新",
         "btn_connect": "连接",
@@ -821,6 +842,7 @@ TRANSLATIONS = {
         "dlg_single": "单通道",
         "dlg_dual": "双通道",
         "dlg_search": "搜索设备",
+        "dlg_offer_auto_scan": '电表未响应所选的 Modbus 参数。\n\n启动自动搜索吗？完整扫描可能需要几分钟。',
         "dlg_searching": "正在搜索设备",
         "dlg_connected": "已连接",
         "dlg_write_params_warning": "更改连接参数将断开设备连接。继续?",
@@ -1270,6 +1292,8 @@ def set_language(lang_code):
         if not conn:
             _show_meter_time("")
         lbl_com_port.config(text=tr("lbl_com_port"))
+        request_interval_label.config(text=tr("lbl_request_interval"))
+        request_interval_button.config(text=tr("btn_change"))
         lbl_status.config(text=tr("status_virtual_meter" if _virtual_connection() else "lbl_status"))
         for key, label in meter_status_captions.items():
             label.config(text=tr(key))
@@ -1391,6 +1415,11 @@ info_sequence_number_label = None
 time_update_queue = queue.Queue()
 param_update_queue = queue.Queue()
 settings_update_queue = queue.Queue()
+poll_tab_selection = ("idle",)
+poll_initialized_connection = None
+poll_info_connection = None
+poll_settings_connection = None
+tariff_energy_snapshot = (None, {})
 info_update_queue = queue.Queue()
 power_supply_visible = False
 power_supply_port_var = None
@@ -1607,112 +1636,142 @@ def stop_time_reader() -> bool:
     return True
 
 
+def _on_poll_tab_changed(event=None):
+    global poll_tab_selection
+    page = {
+        str(tab_time): "time",
+        str(tab_params): "params",
+        str(tab_settings): "settings",
+        str(tab_info): "info",
+        str(tab_tariff): "tariff",
+        str(tab_service_info): "service",
+    }.get(notebook.select(), "idle")
+    poll_tab_selection = (page,)
+
+
 def _time_reader_worker():
     """Фоновый поток: читает время, параметры и настройки с устройства."""
     global time_reader_active, conn, disconnect_flag
 
-    next_time_read = time.time() + 1
-    next_param_read = time.time() + 1
-    next_settings_read = time.time() + 2
-    next_tariff_read = 0
-    next_tariff_energy_read = 0
-    tariff_energy_rows = {}
-    next_info_read = time.time() + 2
+    global poll_initialized_connection, poll_info_connection, poll_settings_connection
+
+    next_read = {}
+    previous_selection = None
     consecutive_read_errors = 0
     max_consecutive_read_errors = 3
 
     while time_reader_active:
-        if not conn:
+        connection = conn
+        if not connection:
             break
 
-        if ui_rebuild_in_progress:
+        if (
+            ui_rebuild_in_progress or manual_write_in_progress
+            or writing_in_progress or operation_in_progress
+            or time.time() < post_write_cooldown_until
+        ):
             time.sleep(0.1)
             continue
 
-        # Блокировка: если идет ручная запись - вообще ничего не делаем
-        if manual_write_in_progress:
-            time.sleep(0.5)
-            continue
+        selection = poll_tab_selection
+        initializing = poll_initialized_connection is not connection
+        verifying = verification_poll_active
+        page = "params" if verifying else selection[0]
+        if selection is not previous_selection:
+            previous_selection = selection
+            next_read.clear()
+            consecutive_read_errors = 0
 
-        now = time.time()
+        def cancelled():
+            return (
+                not time_reader_active or conn is not connection
+                or (not initializing and poll_tab_selection is not selection)
+            )
 
-        # Пропускаем чтение, если идёт запись или действует защитный период
-        if writing_in_progress or operation_in_progress or now < post_write_cooldown_until:
-            time.sleep(0.1)
-            continue
-
+        set_modbus_poll_cancelled(cancelled, fast=initializing or verifying)
+        args = (connection["port"], connection["slave"], connection["baud"], connection["parity"])
+        now = time.monotonic()
         try:
-            # 1. Время (каждую секунду)
-            if time_reader_active and now >= next_time_read:
-                success, result = read_device_time(conn["port"], conn["slave"], conn["baud"], conn["parity"])
-                if success:
-                    time_update_queue.put(result["formatted"])
-                else:
-                    raise Exception("Потеряна связь с устройством")
-                next_time_read = now + 1
+            if not initializing and page in ("idle", "service") and now >= next_read.get("link", 0):
+                check_meter_connection(*args)
+                if cancelled():
+                    continue
+                next_read["link"] = time.monotonic() + 2
 
-            # 2. Параметры (каждую секунду)
-            if time_reader_active and now >= next_param_read:
+            if (initializing or page in ("time", "tariff")) and now >= next_read.get("clock", 0):
+                success, result = read_device_time(*args)
+                if cancelled():
+                    continue
+                if not success:
+                    raise OSError(result)
+                time_update_queue.put(result["formatted"])
+                next_read["clock"] = time.monotonic() + 1
+
+            if (
+                ((initializing or page == "settings") and now >= next_read.get("settings", 0))
+                or (page in ("params", "tariff") and poll_settings_connection is not connection)
+            ):
+                success, settings = read_device_settings_params(*args, device_type)
+                if cancelled():
+                    continue
+                if not success:
+                    raise OSError(settings)
+                settings_update_queue.put(settings)
+                poll_settings_connection = connection
+                next_read["settings"] = time.monotonic() + 2
+
+            if (initializing or page == "params") and now >= next_read.get("params", 0):
                 reading_started_at = time.monotonic()
-                if device_type == "single":
-                    success, params = read_device_parameters(conn["port"], conn["slave"], conn["baud"], conn["parity"])
-                else:
-                    success, params = read_device_parameters_dual(conn["port"], conn["slave"], conn["baud"], conn["parity"])
-                if success:
-                    if now >= next_tariff_energy_read:
-                        try:
-                            tariff_energy_rows = read_tariff_energy(
-                                conn["port"], conn["slave"], conn["baud"],
-                                conn["parity"], device_type,
-                            )
-                        except (OSError, ValueError):
-                            tariff_energy_rows = {}
-                        next_tariff_energy_read = time.time() + 15
+                reader = read_device_parameters if device_type == "single" else read_device_parameters_dual
+                success, params = reader(*args)
+                if cancelled():
+                    continue
+                if not success:
+                    raise OSError(params)
+                param_update_queue.put((reading_started_at, params))
+                next_read["params"] = reading_started_at + (0 if verifying else 1)
 
-                    if device_type == "single":
-                        params["tariff_energy"] = tariff_energy_rows.get("ch1", ())
-                    else:
-                        for channel in ("ch1", "ch2"):
-                            params[channel]["tariff_energy"] = tariff_energy_rows.get(
-                                channel, ()
-                            )
+            if poll_info_connection is not connection or (
+                page == "info" and now >= next_read.get("info", 0)
+            ):
+                success, info = read_device_info(*args)
+                if cancelled():
+                    continue
+                if not success:
+                    raise OSError(info)
+                info_update_queue.put(info)
+                poll_info_connection = connection
+                next_read["info"] = time.monotonic() + 2
 
-                    param_update_queue.put((reading_started_at, params))
-                else:
-                    raise Exception("Потеряна связь при чтении параметров")
-                next_param_read = now + 1
+            if (initializing or page == "tariff") and now >= next_read.get("schedule", 0):
+                success, periods = read_tariff_schedule(*args)
+                if cancelled():
+                    continue
+                settings_update_queue.put(("schedule", connection, periods if success else None))
+                next_read["schedule"] = time.monotonic() + 30
 
-            # 3. Настройки прибора (каждые 2 секунды)
-            if time_reader_active and now >= next_settings_read:
-                success, settings = read_device_settings_params(
-                    conn["port"], conn["slave"], conn["baud"], conn["parity"], device_type
-                )
-                if success:
-                    if now >= next_tariff_read:
-                        tariff_ok, periods = read_tariff_schedule(
-                            conn["port"], conn["slave"], conn["baud"], conn["parity"]
-                        )
-                        settings["tariff_periods"] = periods if tariff_ok else None
-                        next_tariff_read = now + 30
-                    settings_update_queue.put(settings)
-                else:
-                    raise Exception("Потеряна связь при чтении настроек")
-                next_settings_read = now + 2
+            if (initializing or page == "tariff") and now >= next_read.get("energy", 0):
+                try:
+                    rows = read_tariff_energy(*args, device_type, include_total=True)
+                except (OSError, ValueError):
+                    rows = {}
+                if cancelled():
+                    continue
+                settings_update_queue.put(("energy", connection, rows))
+                next_read["energy"] = time.monotonic() + 15
 
-            # 4. Инфо о приборе (каждые 2 секунды)
-            if time_reader_active and now >= next_info_read:
-                success, info = read_device_info(
-                    conn["port"], conn["slave"], conn["baud"], conn["parity"]
-                )
-                if success:
-                    info_update_queue.put(info)
-                else:
-                    raise Exception("Потеряна связь при чтении информации")
-                next_info_read = now + 2
-                # Полный цикл чтения прошёл успешно.
-                consecutive_read_errors = 0
+            if (initializing or page == "service") and now >= next_read.get("service", 0):
+                service = read_device_service_info(*args)
+                if cancelled():
+                    continue
+                settings_update_queue.put(("service", connection, service))
+                next_read["service"] = time.monotonic() + 2
+            poll_initialized_connection = connection
+            consecutive_read_errors = 0
 
         except Exception:
+            if cancelled():
+                continue
             consecutive_read_errors += 1
 
             # Кратковременная помеха на RS-485 не должна сразу
@@ -2037,6 +2096,7 @@ def _save_verification_step(path, channel, stage, index, reference, readings, co
 
 
 verification_window = None
+verification_poll_active = False
 latest_verification_settings = None
 latest_verification_info = None
 
@@ -2342,6 +2402,17 @@ def _open_verification():
 
     window = tk.Toplevel(root)
     verification_window = window
+    global verification_poll_active
+    verification_poll_active = True
+    _on_poll_tab_changed()
+
+    def restore_poll_interval(event):
+        global verification_poll_active
+        if event.widget is window:
+            verification_poll_active = False
+            _on_poll_tab_changed()
+
+    window.bind("<Destroy>", restore_poll_interval, add="+")
     window.title("Поверка СКВТ ЭЭ-977")
     window.transient(root)
     window.minsize(980, 560)
@@ -2899,22 +2970,19 @@ def _refresh_tariff_energy():
         tariff_energy_switch.pack_forget()
         tariff_energy_channel.set("ch1")
 
-    params = latest_parameters or {}
-    if dual:
-        params = params.get(tariff_energy_channel.get(), {})
-    if not conn or _virtual_connection():
-        params = {}
+    snapshot_connection, snapshot = tariff_energy_snapshot
+    channel = tariff_energy_channel.get() if dual else "ch1"
+    rows = snapshot.get(channel, ()) if conn is not None and snapshot_connection is conn else ()
 
     decimals = (latest_verification_settings or {}).get("decimal_places")
     if decimals not in ENERGY_DECIMAL_PLACES:
         decimals = 2
 
-    rows = params.get("tariff_energy", ())
     fields = ("energy_abs", "energy_pos", "energy_neg")
     for index in range(5):
         if index == 4:
             caption = tr("tariff_energy_total")
-            row = params
+            row = rows[4] if len(rows) > 4 else {}
         else:
             caption = f"T{index + 1}"
             row = rows[index] if index < len(rows) else {}
@@ -3062,16 +3130,17 @@ def _valid_modbus_address(value):
     return (
         1 <= len(value) <= 3
         and all(char in "0123456789" for char in value)
-        and 1 <= int(value) <= 254
+        and 1 <= int(value) <= max_modbus_address(device_type)
     )
 
 
-def _show_emis_notice(title, message, *, parent=None, wait=False, action=None):
+def _show_emis_notice(title, message, *, parent=None, wait=False, action=None, standalone=False):
     parent = root if parent is None else parent
     dialog = tk.Toplevel(parent, background=emis_background)
     dialog.withdraw()
     dialog.title(title)
-    dialog.transient(parent)
+    if not standalone:
+        dialog.transient(parent)
     dialog.resizable(False, False)
 
     card = ttk.Frame(dialog, style="Emis.Card.TFrame", padding=(18, 14))
@@ -3089,6 +3158,13 @@ def _show_emis_notice(title, message, *, parent=None, wait=False, action=None):
     dialog.bind("<Escape>", lambda _event: dialog.destroy())
     dialog.bind("<Return>", lambda _event: button.invoke())
     dialog.update_idletasks()
+    if standalone:
+        x = max(0, (dialog.winfo_screenwidth() - dialog.winfo_reqwidth()) // 2)
+        y = max(0, (dialog.winfo_screenheight() - dialog.winfo_reqheight()) // 2)
+        dialog.geometry(f"+{x}+{y}")
+        dialog.deiconify()
+        dialog.lift()
+        return
     x = parent.winfo_rootx() + (parent.winfo_width() - dialog.winfo_reqwidth()) // 2
     y = parent.winfo_rooty() + (parent.winfo_height() - dialog.winfo_reqheight()) // 2
     dialog.geometry(f"{x:+d}{y:+d}")
@@ -3171,6 +3247,9 @@ def _activate_meter_connection(result, meter_type, *, confirmed):
     create_parameters_tab()
     create_settings_tab()
     set_buttons_state("normal")
+    virtual = _virtual_connection()
+    request_interval_display.configure(text="—" if virtual else str(applied_interval_ms))
+    request_interval_button.configure(state="disabled" if virtual else "normal")
     connect_btn.config(state="disabled")
     refresh_btn.config(state="disabled")
     disconnect_btn.config(state="normal")
@@ -3206,7 +3285,7 @@ def _connect_virtual_meter():
     )
 
 
-def connect_scan():
+def connect_scan(*, automatic=False):
     global conn, connect_btn, disconnect_btn, status_canvas, status_indicator, is_device_ready
     global search_window_ref, search_check_id
 
@@ -3224,7 +3303,7 @@ def connect_scan():
 
     address = addr_var.get()
     if not _valid_modbus_address(address):
-        messagebox.showerror(tr("dlg_input_error"), tr("invalid_modbus_address"))
+        messagebox.showerror(tr("dlg_input_error"), tr("invalid_modbus_address").format(maximum=max_modbus_address(device_type)))
         return
     preferred_slave = int(address)
     preferred_baud = int(speed_var.get())
@@ -3249,13 +3328,14 @@ def connect_scan():
 
     scan_result = [None]
     scan_error = [None]
+    scan_no_match = [False]
     scan_cancelled = threading.Event()
 
     def do_scan():
         try:
             success, result = scan_device(
                 port, preferred_slave, preferred_baud, preferred_parity,
-                cancelled=scan_cancelled,
+                cancelled=scan_cancelled, selected_only=not automatic,
             )
             if success and not scan_cancelled.is_set():
                 try:
@@ -3268,6 +3348,7 @@ def connect_scan():
                 result["service_info"] = read_device_service_info(
                     result["port"], result["slave"], result["baud"], result["parity"]
                 )
+            scan_no_match[0] = not success and result is None
             scan_result[0] = result if success else None
             scan_error[0] = None if success else result
         except Exception as e:
@@ -3294,6 +3375,9 @@ def connect_scan():
                 selected_type = _choose_meter_type(result_data["type_detection_error"])
                 if selected_type is None:
                     return
+            if result_data["slave"] > max_modbus_address(selected_type):
+                _show_emis_notice(tr("dlg_input_error"), tr("invalid_modbus_address").format(maximum=max_modbus_address("dual")), wait=True)
+                return
 
             _activate_meter_connection(result_data, selected_type, confirmed=detected_type is not None)
             meter_type = tr("device_dual" if selected_type == "dual" else "device_single")
@@ -3360,6 +3444,10 @@ def connect_scan():
             close_cancelled_scan()
         elif scan_result[0] is not None:
             do_cleanup(success=True, result_data=scan_result[0])
+        elif scan_no_match[0] and not automatic:
+            close_cancelled_scan()
+            if _show_confirm_dialog(tr("dlg_search"), tr("dlg_offer_auto_scan")):
+                connect_scan(automatic=True)
         else:
             do_cleanup(error_msg=str(scan_error[0] or tr("dlg_error")))
 
@@ -3384,6 +3472,8 @@ def disconnect_device(show_message=False):
     _stop_measurement()
     is_device_ready = False
     set_buttons_state("disabled")
+    request_interval_display.configure(text=str(applied_interval_ms))
+    request_interval_button.configure(state="normal")
 
     if connect_btn:
         connect_btn.config(state="normal")
@@ -3405,11 +3495,11 @@ def disconnect_device(show_message=False):
     root.after(0, _check_time_queue)
 
     # Показываем сообщение только если было успешное подключение ранее
-    if show_message and was_ever_connected:
-        _show_emis_notice(tr("dlg_warning"), tr("dlg_disconnected"), wait=True)
-
     # Обновляем отображение типа
     update_device_type_display()
+
+    if show_message and was_ever_connected:
+        _show_emis_notice(tr("dlg_warning"), tr("dlg_disconnected"), standalone=True)
 
 
 def trigger_disconnect():
@@ -3452,7 +3542,7 @@ def write_settings():
 
     address = addr_var.get()
     if not _valid_modbus_address(address):
-        _show_emis_notice(tr("dlg_input_error"), tr("invalid_modbus_address"), wait=True)
+        _show_emis_notice(tr("dlg_input_error"), tr("invalid_modbus_address").format(maximum=max_modbus_address(device_type)), wait=True)
         return
     new_slave = int(address)
 
@@ -3476,7 +3566,7 @@ def write_settings():
                 if stopped:
                     success, result = write_device_settings(
                         connection["port"], connection["slave"], connection["baud"], connection["parity"],
-                        new_slave, new_baud, new_parity,
+                        new_slave, new_baud, new_parity, device_type=device_type,
                     )
             except Exception as error:
                 success, result = False, error
@@ -4699,9 +4789,26 @@ def _check_settings_queue():
     """Обрабатывает очередь обновления настроек."""
     global latest_verification_settings, latest_tariff_periods
 
+    global tariff_energy_snapshot
+
     try:
         while True:
             settings = settings_update_queue.get_nowait()
+            if isinstance(settings, tuple):
+                category, connection, value = settings
+                if conn is connection:
+                    if category == "schedule":
+                        latest_tariff_periods = value
+                        _refresh_active_tariff()
+                    elif category == "energy":
+                        tariff_energy_snapshot = (connection, value)
+                        _refresh_tariff_energy()
+                    elif category == "service":
+                        _show_service_info(value)
+                continue
+            if settings is None:
+                tariff_energy_snapshot = (None, {})
+                _refresh_tariff_energy()
             latest_verification_settings = settings
             if settings is None or "tariff_periods" in settings:
                 latest_tariff_periods = None if settings is None else settings["tariff_periods"]
@@ -6502,9 +6609,11 @@ tariff_schedule_button.pack(side="left")
 
 
 # 2. Статичные элементы вкладки "Соединение"
-com_controls_frame = ttk.Frame(tab_conn, padding=(12, 8), style="Emis.Card.TFrame")
-com_controls_frame.pack(pady=(12, 6), padx=10, fill="x")
-lbl_com_port = tk.Label(com_controls_frame, text=tr("lbl_com_port"))
+connection_controls = ttk.Frame(root, padding=(12, 8), style="Emis.Card.TFrame")
+connection_controls.pack(before=notebook, fill="x", padx=12, pady=(0, 8))
+com_controls_frame = tk.Frame(connection_controls, background=emis_surface)
+com_controls_frame.grid(row=0, column=0, sticky="w")
+lbl_com_port = tk.Label(com_controls_frame, background=emis_surface, foreground=emis_text, text=tr("lbl_com_port"))
 lbl_com_port.pack(side="left")
 port_var = tk.StringVar(value=tr("status_no_ports"))
 port_menu = ttk.Combobox(com_controls_frame, textvariable=port_var, state="readonly", width=11)
@@ -6517,13 +6626,94 @@ connect_btn.pack(side="left", padx=(0, 8))
 disconnect_btn = ttk.Button(com_controls_frame, text=tr("btn_disconnect"), command=disconnect_device, style="Emis.Primary.TButton", state="disabled", width=16)
 disconnect_btn.pack(side="left")
 
-# Горизонтальный разделитель
-sep = tk.Frame(tab_conn, height=2, bd=1, relief="sunken")
-sep.pack(fill="x", padx=10, pady=6)
+request_interval_row = tk.Frame(connection_controls, background=emis_surface)
+request_interval_row.grid(row=0, column=1, sticky="w", padx=(14, 0))
+request_interval_label = tk.Label(request_interval_row, background=emis_surface, foreground=emis_text, text=tr("lbl_request_interval"))
+request_interval_label.pack(side="left", padx=(0, 3))
+applied_interval_ms = MODBUS_DEFAULT_REQUEST_INTERVAL_MS
+request_interval_display = tk.Label(
+    request_interval_row, text=str(applied_interval_ms), anchor="w",
+    background=emis_surface, foreground=emis_text, font=("Consolas", 11),
+)
+request_interval_display.pack(side="left", padx=(0, 6))
+
+
+def _edit_request_interval():
+    if _virtual_connection():
+        return
+
+    dialog = tk.Toplevel(root, background=emis_background)
+    dialog.withdraw()
+    dialog.title(tr("lbl_request_interval"))
+    dialog.transient(root)
+    dialog.resizable(False, False)
+    card = ttk.Frame(dialog, padding=(18, 14), style="Emis.Card.TFrame")
+    card.pack(fill="both", expand=True, padx=10, pady=10)
+    ttk.Label(card, text=tr("lbl_request_interval"), style="Emis.Heading.TLabel").pack(anchor="w")
+    ttk.Label(
+        card, text=tr("request_interval_hint").format(value=MODBUS_MIN_REQUEST_INTERVAL_MS),
+        foreground="#437467",
+    ).pack(anchor="w", pady=(6, 8))
+
+    value = tk.StringVar(value=str(applied_interval_ms))
+    entry = ttk.Entry(
+        card, textvariable=value, width=12, validate="key",
+        validatecommand=(dialog.register(lambda text: not text or (
+            text.isascii() and text.isdecimal() and len(text) <= 6
+        )), "%P"),
+    )
+    entry.pack(anchor="w")
+    actions = ttk.Frame(card)
+    actions.pack(anchor="e", pady=(14, 0))
+
+    def valid():
+        text = value.get()
+        return text.isascii() and text.isdecimal() and int(text) >= MODBUS_MIN_REQUEST_INTERVAL_MS
+
+    def apply():
+        global applied_interval_ms
+        if not valid():
+            return
+        interval_ms = int(value.get())
+        set_modbus_request_interval_ms(interval_ms)
+        applied_interval_ms = interval_ms
+        request_interval_display.configure(text=str(interval_ms))
+        dialog.destroy()
+        root.update_idletasks()
+        required_width = connection_controls.winfo_reqwidth() + 24
+        min_width, min_height = root.minsize()
+        if required_width > min_width:
+            root.minsize(required_width, min_height)
+
+    ttk.Button(actions, text=tr("request_interval_cancel"), command=dialog.destroy).pack(side="left", padx=(0, 8))
+    apply_button = ttk.Button(
+        actions, text=tr("request_interval_apply"), command=apply, style="Emis.Primary.TButton",
+    )
+    apply_button.pack(side="left")
+    value.trace_add("write", lambda *_: apply_button.configure(state="normal" if valid() else "disabled"))
+    dialog.bind("<Return>", lambda event: apply())
+    dialog.bind("<Escape>", lambda event: dialog.destroy())
+    dialog.update_idletasks()
+    x = root.winfo_rootx() + (root.winfo_width() - dialog.winfo_reqwidth()) // 2
+    y = root.winfo_rooty() + (root.winfo_height() - dialog.winfo_reqheight()) // 2
+    dialog.geometry(f"{x:+d}{y:+d}")
+    dialog.deiconify()
+    dialog.wait_visibility()
+    dialog.grab_set()
+    entry.focus_set()
+    entry.selection_range(0, "end")
+
+
+request_interval_button = ttk.Button(
+    request_interval_row, text=tr("btn_change"), command=_edit_request_interval,
+    style="Emis.Primary.TButton",
+)
+request_interval_button.pack(side="left")
+
 
 # Два столбца: параметры слева, тип счётчика справа
-content_frame = ttk.Frame(tab_conn, padding=(12, 10), style="Emis.Card.TFrame")
-content_frame.pack(fill="both", expand=True, padx=10)
+content_frame = ttk.Frame(tab_conn, padding=(22, 16), style="Emis.Card.TFrame")
+content_frame.pack(padx=12, pady=(20, 12))
 
 # Левая колонка: параметры устройства
 left_frame = tk.Frame(content_frame)
@@ -6565,8 +6755,8 @@ write_btn = ttk.Button(left_frame, text="Записать", command=write_settin
 write_btn.pack(pady=10)
 
 # Вертикальный разделитель
-separator = tk.Frame(content_frame, width=2, bg="gray")
-separator.pack(side="left", fill="y", padx=10)
+separator = tk.Frame(content_frame, width=1, bg="#CBD7D5")
+separator.pack(side="left", fill="y", padx=18)
 
 # Правая колонка: тип счётчика
 right_frame = tk.Frame(content_frame)
@@ -6651,6 +6841,8 @@ create_info_tab()
 # Запуск фоновых проверок очередей
 _check_settings_queue()
 _check_time_queue()
+notebook.bind("<<NotebookTabChanged>>", _on_poll_tab_changed, add="+")
+_on_poll_tab_changed()
 _check_param_queue()
 _check_info_queue()
 
