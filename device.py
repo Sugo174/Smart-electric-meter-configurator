@@ -916,6 +916,11 @@ def read_device_settings_params(port, slave, baud, parity, device_type):
                     (pulse_regs[0] << 16) | pulse_regs[1]
                 )
 
+            try:
+                result["sign_word"] = dev.read_register(0xA00B, functioncode=3)
+            except minimalmodbus.ModbusException:
+                result["sign_word"] = None
+
             return True, result
         finally:
             dev.serial.close()
@@ -935,9 +940,15 @@ def read_device_service_info(port, slave, baud, parity):
     try:
         dev = make_instrument(port, slave, baud, PARITY_MAP[parity])
         try:
-            for field, address in (("firmware_version", 0xAB90), ("firmware_build_date", 0xABA0)):
+            for field, address, count in (
+                ("technical_model", 0xAB80, 16),
+                ("firmware_version", 0xAB90, 8),
+                ("firmware_build_date", 0xABA0, 8),
+                ("protocol_version", 0xABA8, 8),
+                ("device_tag", 0xABF0, 16),
+            ):
                 try:
-                    values[field] = _read_device_info_string(dev, address)
+                    values[field] = _read_device_info_string(dev, address, count)
                 except (OSError, minimalmodbus.ModbusException):
                     continue
         finally:
@@ -1257,6 +1268,32 @@ def write_sensitivity_current(port, slave, baud, parity, value):
                 dev.serial.close()
             except Exception:
                 pass
+
+
+def write_measurement_sign(port, slave, baud, parity, bit, unsigned):
+    """Update one sign bit while preserving the other register bits."""
+    if bit not in (0, 1):
+        return False, "Invalid sign bit"
+    dev = None
+    try:
+        dev = make_instrument(port, slave, baud, PARITY_MAP[parity])
+        previous = dev.read_register(0xA00B, functioncode=3)
+        mask = 1 << bit
+        value = previous | mask if unsigned else previous & ~mask
+        if value != previous:
+            dev.write_register(REG_EN_PROG, 0x5AA5, functioncode=6)
+            time.sleep(0.2)
+            dev.write_register(0xA00B, value, functioncode=6)
+            time.sleep(0.2)
+        actual = dev.read_register(0xA00B, functioncode=3)
+        if actual != value:
+            return False, "Modbus register 0xA00B verification failed"
+        return True, actual
+    except Exception as error:
+        return False, str(error)
+    finally:
+        if dev is not None:
+            dev.serial.close()
 
 
 def write_decimal_places(port, slave, baud, parity, value):

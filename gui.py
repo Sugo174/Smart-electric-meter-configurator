@@ -76,6 +76,7 @@ from device import (
     write_sensitivity_voltage,
     write_sensitivity_current,
     write_decimal_places,
+    write_measurement_sign,
     read_tariff_schedule,
     write_tariff_schedule,
     read_device_info,
@@ -150,8 +151,11 @@ TRANSLATIONS = {
         "tab_tariff": "Тарифное расписание",
         "tab_archives": "Архивы",
         "tab_service_info": "Сервисное инфо",
+        "lbl_technical_model": "Тех. модель\nсчётчика",
+        "lbl_technical_protocol": "Тех. версия\nпротокола",
+        "lbl_device_tag": "Тег прибора",
         "lbl_technical_firmware": "Тех. версия ПО",
-        "lbl_firmware_build_date": "Дата компиляции тех. ПО",
+        "lbl_firmware_build_date": "Дата компиляции\nтех. ПО",
         "lbl_current_tariff": "Текущий тариф",
         "tariff_energy_title": "Электроэнергия по тарифам",
         "tariff_energy_tariff": "Тариф",
@@ -167,12 +171,12 @@ TRANSLATIONS = {
         "btn_refresh": "Обновить",
         "btn_connect": "Подключиться",
         "btn_disconnect": "Отключиться",
-        "lbl_modbus_params": "Параметры ModBus соединения:",
+        "lbl_modbus_params": "Параметры ModBus соединения",
         "lbl_address": "Адрес:",
         "lbl_baud": "Скорость:",
         "lbl_parity": "Чётность:",
         "btn_write": "Записать",
-        "lbl_device_type": "Тип подключаемого счётчика:",
+        "lbl_device_type": "Тип подключаемого счётчика",
         "dlg_detect_type_error": "Не удалось определить исполнение счётчика.",
         "btn_change_type": "Изменить тип счётчика",
         "device_name": "СКВТ ЭМИС-ЭЛЕКТРА 977",
@@ -187,14 +191,17 @@ TRANSLATIONS = {
         "btn_writing": "Применение...",
 
         # Вкладка "Дата и время"
-        "lbl_current_time": "Время и дата счётчика:",
+        "lbl_current_time": "Время и дата счётчика",
         "lbl_meter_time_unavailable": "—",
         "btn_time_settings": "Настроить вручную",
         "btn_sync_pc": "Синхронизировать с ПК",
         "dlg_time_writing": "Идет запись времени...\nПожалуйста, подождите.",
 
         # Вкладка "Текущие значения" - одноканальный
-        "lbl_energy": "Электроэнергия:",
+        "lbl_energy": "Электрическая энергия",
+        "lbl_live_energy_abs": "Суммарная\n(абсолютная)",
+        "lbl_live_energy_pos": "Положительная\n(прямая)",
+        "lbl_live_energy_neg": "Отрицательная\n(обратная)",
         "lbl_energy_abs": "Абсолютная активная:",
         "lbl_energy_pos": "Суммарная прямая:",
         "lbl_energy_neg": "Суммарная обратная:",
@@ -220,19 +227,24 @@ TRANSLATIONS = {
         "lbl_abs_hint": "(|прямая| + |обратная|)",
         "lbl_pos": "Прямая:",
         "lbl_neg": "Обратная:",
-        "lbl_nom_v": "Номинальное напр.:",
-        "lbl_nom_i": "Номинальный ток:",
+        "lbl_nom_v": "Номинальное\nнапр.:",
+        "lbl_nom_i": "Номинальный\nток:",
 
         # Вкладка "Настройки прибора"
+        "lbl_voltage_sign": "Знак напряжения",
+        "lbl_current_sign": "Знак тока",
+        "sign_signed": "Со знаком",
+        "sign_unsigned": "Без знака",
         "lbl_max_current": "Номинальный ток:",
         "lbl_max_current_a": "Номинальный ток канала A:",
         "lbl_max_current_b": "Номинальный ток канала B:",
         "lbl_sens_voltage": "Порог чувствительности напряжения:",
-        "lbl_sens_current": "Порог чувствительности тока:",
+        "lbl_sens_current": "Порог чувствительности\nтока:",
+        "lbl_pulse_constant_single": "Постоянная имп.\nвыхода:",
         "lbl_pulse_constant_ch1": "Постоянная имп. выхода,\nканал A:",
         "lbl_pulse_constant_ch2": "Постоянная имп. выхода,\nканал B:",
         "unit_imp_kwh": "имп/кВт·ч",
-        "lbl_decimal": "Десятичных знаков энергии:",
+        "lbl_decimal": "Десятичных знаков\nэнергии:",
         "lbl_tariff": "Тарифных отрезков:",
         "btn_change": "Изменить",
         "lbl_save_settings_file": "Сохранение параметров в файл",
@@ -268,7 +280,7 @@ TRANSLATIONS = {
         "lbl_meter_type": "Тип счетчика:",
         "lbl_sw_version": "Версия метрологического ПО:",
         "lbl_info_heading": "Сведения о приборе",
-        "lbl_info_sw_version": "Версия\nметрологического ПО",
+        "lbl_info_sw_version": "Версия\nметрол-го ПО",
         "lbl_info_channels": "Измерительные\nканалы",
         "lbl_status_sw_version": "Версия ПО:",
         "lbl_release_date": "Дата:",
@@ -306,8 +318,8 @@ TRANSLATIONS = {
         "dlg_search": "Поиск устройства",
         "dlg_offer_auto_scan": 'Счётчик не ответил с выбранными параметрами Modbus.\n\nЗапустить автопоиск? Полная проверка может занять несколько минут.',
         "dlg_searching": "Поиск устройства",
-        "dlg_connected": "Подключено",
-        "dlg_connected_msg": "Подключено: СКВТ ЭЭ-977 {}\nАдрес: {}\nСкорость: {}\nЧётность: {}",
+        "dlg_connected": "Подключен счётчик:",
+        "dlg_connected_msg": "Тип: СКВТ ЭЭ-977\n{}\nАдрес: {}\nСкорость: {}\nЧётность: {}",
         "dlg_write_params_warning": "Изменение параметров связи приведет к разрыву соединения. Продолжить?",
         "dlg_error": "Ошибка",
         "dlg_no_port": "COM-порт не выбран",
@@ -427,8 +439,11 @@ TRANSLATIONS = {
         "tab_tariff": "Tariff Schedule",
         "tab_archives": "Archives",
         "tab_service_info": "Service info",
+        "lbl_technical_model": "Technical\nmeter model",
+        "lbl_technical_protocol": "Technical\nprotocol version",
+        "lbl_device_tag": "Device tag",
         "lbl_technical_firmware": "Technical firmware version",
-        "lbl_firmware_build_date": "Firmware build date",
+        "lbl_firmware_build_date": "Firmware\nbuild date",
         "lbl_current_tariff": "Current tariff",
         "tariff_energy_title": "Energy by tariff",
         "tariff_energy_tariff": "Tariff",
@@ -444,12 +459,12 @@ TRANSLATIONS = {
         "btn_refresh": "Refresh",
         "btn_connect": "Connect",
         "btn_disconnect": "Disconnect",
-        "lbl_modbus_params": "ModBus Connection Parameters:",
+        "lbl_modbus_params": "ModBus Connection Parameters",
         "lbl_address": "Address:",
         "lbl_baud": "Baud Rate:",
         "lbl_parity": "Parity:",
         "btn_write": "Write",
-        "lbl_device_type": "Meter Type:",
+        "lbl_device_type": "Meter Type",
         "dlg_detect_type_error": "Could not determine the meter type.",
         "btn_change_type": "Change Meter Type",
         "device_name": "SKVT EMIS-ELECTRA 977",
@@ -464,14 +479,17 @@ TRANSLATIONS = {
         "dlg_poll_stop_pending": "Polling is still stopping. Please wait a moment and disconnect again.",
 
         # Date & Time tab
-        "lbl_current_time": "Meter time and date:",
+        "lbl_current_time": "Meter time and date",
         "lbl_meter_time_unavailable": "—",
         "btn_time_settings": "Set manually",
         "btn_sync_pc": "Sync with PC",
         "dlg_time_writing": "Writing time...\nPlease wait.",
 
         # Current Values - single channel
-        "lbl_energy": "Energy:",
+        "lbl_energy": "Electrical energy",
+        "lbl_live_energy_abs": "Total\n(absolute)",
+        "lbl_live_energy_pos": "Positive\n(forward)",
+        "lbl_live_energy_neg": "Negative\n(reverse)",
         "lbl_energy_abs": "Absolute Active:",
         "lbl_energy_pos": "Total Forward:",
         "lbl_energy_neg": "Total Negative:",
@@ -496,15 +514,20 @@ TRANSLATIONS = {
         "lbl_abs_hint": "(|forward| + |reverse|)",
         "lbl_pos": "Forward:",
         "lbl_neg": "Negative:",
-        "lbl_nom_v": "Nom. Voltage:",
-        "lbl_nom_i": "Nom. Current:",
+        "lbl_nom_v": "Nom.\nVoltage:",
+        "lbl_nom_i": "Nom.\nCurrent:",
 
         # Device Settings tab
+        "lbl_voltage_sign": "Voltage sign",
+        "lbl_current_sign": "Current sign",
+        "sign_signed": "Signed",
+        "sign_unsigned": "Unsigned",
         "lbl_max_current": "Nominal Current:",
         "lbl_max_current_a": "Nominal Current Channel A:",
         "lbl_max_current_b": "Nominal Current Channel B:",
         "lbl_sens_voltage": "Voltage Sensitivity Threshold:",
         "lbl_sens_current": "Current Sensitivity Threshold:",
+        "lbl_pulse_constant_single": "Pulse constant:",
         "lbl_pulse_constant_ch1": "Pulse constant, channel A:",
         "lbl_pulse_constant_ch2": "Pulse constant, channel B:",
         "unit_imp_kwh": "imp/kWh",
@@ -582,9 +605,9 @@ TRANSLATIONS = {
         "dlg_search": "Searching Device",
         "dlg_offer_auto_scan": 'The meter did not respond with the selected Modbus settings.\n\nStart automatic search? A full scan may take several minutes.',
         "dlg_searching": "Searching for device",
-        "dlg_connected": "Connected",
+        "dlg_connected": "Meter connected:",
         "dlg_write_params_warning": "Changing connection parameters will disconnect the device. Continue?",
-        "dlg_connected_msg": "Connected: SKVT EE-977 {}\nAddress: {}\nBaud: {}\nParity: {}",
+        "dlg_connected_msg": "Type: SKVT EE-977\n{}\nAddress: {}\nBaud: {}\nParity: {}",
         "dlg_error": "Error",
         "dlg_no_port": "COM port not selected",
         "dlg_port_unavailable": "Connection Error",
@@ -703,8 +726,11 @@ TRANSLATIONS = {
         "tab_tariff": "费率时段表",
         "tab_archives": "档案",
         "tab_service_info": "服务信息",
+        "lbl_technical_model": "技术\n电表型号",
+        "lbl_technical_protocol": "技术\n协议版本",
+        "lbl_device_tag": "设备标签",
         "lbl_technical_firmware": "技术固件版本",
-        "lbl_firmware_build_date": "固件编译日期",
+        "lbl_firmware_build_date": "固件\n编译日期",
         "lbl_current_tariff": "当前费率",
         "tariff_energy_title": "分费率电能",
         "tariff_energy_tariff": "费率",
@@ -720,12 +746,12 @@ TRANSLATIONS = {
         "btn_refresh": "刷新",
         "btn_connect": "连接",
         "btn_disconnect": "断开",
-        "lbl_modbus_params": "ModBus连接参数:",
+        "lbl_modbus_params": "ModBus连接参数",
         "lbl_address": "地址:",
         "lbl_baud": "波特率:",
         "lbl_parity": "奇偶校验:",
         "btn_write": "写入",
-        "lbl_device_type": "电表类型:",
+        "lbl_device_type": "电表类型",
         "dlg_detect_type_error": "无法识别电表类型。",
         "btn_change_type": "更改电表类型",
         "device_name": "SKVT EMIS-ELECTRA 977",
@@ -740,14 +766,17 @@ TRANSLATIONS = {
         "dlg_poll_stop_pending": "正在停止轮询。请稍候，然后再次断开连接。",
 
         # 日期时间选项卡
-        "lbl_current_time": "电表时间和日期：",
+        "lbl_current_time": "电表时间和日期",
         "lbl_meter_time_unavailable": "—",
         "btn_time_settings": "手动设置",
         "btn_sync_pc": "与电脑同步",
         "dlg_time_writing": "正在写入时间...\n请稍候。",
 
         # 当前值 - 单通道
-        "lbl_energy": "电能:",
+        "lbl_energy": "电能",
+        "lbl_live_energy_abs": "总电能\n（绝对值）",
+        "lbl_live_energy_pos": "正向电能\n（正向）",
+        "lbl_live_energy_neg": "负向电能\n（反向）",
         "lbl_energy_abs": "绝对有功:",
         "lbl_energy_pos": "正向累计:",
         "lbl_energy_neg": "反向累计:",
@@ -772,15 +801,20 @@ TRANSLATIONS = {
         "lbl_abs_hint": "（|正向| + |反向|）",
         "lbl_pos": "正向:",
         "lbl_neg": "反向:",
-        "lbl_nom_v": "额定电压:",
-        "lbl_nom_i": "额定电流:",
+        "lbl_nom_v": "额定\n电压:",
+        "lbl_nom_i": "额定\n电流:",
 
         # 设备设置选项卡
+        "lbl_voltage_sign": "电压符号",
+        "lbl_current_sign": "电流符号",
+        "sign_signed": "有符号",
+        "sign_unsigned": "无符号",
         "lbl_max_current": "额定电流:",
         "lbl_max_current_a": "通道A额定电流:",
         "lbl_max_current_b": "通道B额定电流:",
         "lbl_sens_voltage": "电压灵敏度阈值:",
         "lbl_sens_current": "电流灵敏度阈值:",
+        "lbl_pulse_constant_single": "脉冲常数：",
         "lbl_pulse_constant_ch1": "通道A脉冲常数:",
         "lbl_pulse_constant_ch2": "通道B脉冲常数:",
         "unit_imp_kwh": "imp/kWh",
@@ -854,9 +888,9 @@ TRANSLATIONS = {
         "dlg_search": "搜索设备",
         "dlg_offer_auto_scan": '电表未响应所选的 Modbus 参数。\n\n启动自动搜索吗？完整扫描可能需要几分钟。',
         "dlg_searching": "正在搜索设备",
-        "dlg_connected": "已连接",
+        "dlg_connected": "电表已连接：",
         "dlg_write_params_warning": "更改连接参数将断开设备连接。继续?",
-        "dlg_connected_msg": "已连接：SKVT EE-977 {}\n地址: {}\n波特率: {}\n奇偶校验: {}",
+        "dlg_connected_msg": "类型：SKVT EE-977\n{}\n地址: {}\n波特率: {}\n奇偶校验: {}",
         "dlg_error": "错误",
         "dlg_no_port": "未选择COM端口",
         "dlg_port_unavailable": "连接错误",
@@ -1267,9 +1301,9 @@ def set_language(lang_code):
     notebook.tab(tab_archives, text=tr("tab_archives"))
     notebook.tab(tab_service_info, text=tr("tab_service_info"))
     service_info_heading.config(text=tr("tab_service_info"))
-    for field, key in (("firmware_version", "lbl_technical_firmware"), ("firmware_build_date", "lbl_firmware_build_date")):
-        service_info_captions[field].config(text=tr(key))
-    tariff_title.configure(text=tr("lbl_current_tariff"))
+    for field, key in service_info_fields:
+        service_info_captions[field].config(text=tr(key).rstrip(":：") + ":")
+    tariff_title.configure(text=tr("lbl_current_tariff").rstrip(":："))
     tariff_schedule_title.configure(text=tr("lbl_current_tariff_schedule"))
     tariff_schedule_headings["tariff"].configure(text=tr("tariff_energy_tariff"))
     tariff_schedule_headings["start"].configure(text=tr("lbl_tariff_start_time"))
@@ -1304,18 +1338,18 @@ def set_language(lang_code):
     # 4. Безопасно обновляем статичные элементы
     try:
         lbl_modbus_title.config(text=tr("lbl_modbus_params"))
-        lbl_time_title.config(text=tr("lbl_current_time"))
+        lbl_time_title.config(text=tr("lbl_current_time").rstrip(":："))
         if not conn:
             _show_meter_time("")
-        lbl_com_port.config(text=tr("lbl_com_port"))
-        request_interval_label.config(text=tr("lbl_request_interval"))
+        lbl_com_port.config(text=tr("lbl_com_port").rstrip(":：") + ":")
+        request_interval_label.config(text=tr("lbl_request_interval").rstrip(":：") + ":")
         request_interval_button.config(text=tr("btn_change"))
         lbl_status.config(text=tr("status_virtual_meter" if _virtual_connection() else "lbl_status"))
         for key, label in meter_status_captions.items():
-            label.config(text=tr(key))
-        lbl_address.config(text=tr("lbl_address"))
-        lbl_baud.config(text=tr("lbl_baud"))
-        lbl_parity.config(text=tr("lbl_parity"))
+            label.config(text=tr(key).rstrip(":：") + ":")
+        lbl_address.config(text=tr("lbl_address").rstrip(":：") + ":")
+        lbl_baud.config(text=tr("lbl_baud").rstrip(":：") + ":")
+        lbl_parity.config(text=tr("lbl_parity").rstrip(":：") + ":")
         write_btn.config(text=tr("btn_write"))
         refresh_btn.config(text=tr("btn_refresh"))
         connect_btn.config(text=tr("btn_connect"))
@@ -1405,6 +1439,7 @@ settings_max_i_b_label = None
 settings_sens_v_label = None
 settings_sens_i_label = None
 settings_decimal_combo = None
+settings_sign_combos = {}
 settings_action_buttons = []
 info_action_buttons = []
 active_tariff_label = None
@@ -3199,7 +3234,7 @@ def _valid_modbus_address(value):
     )
 
 
-def _show_emis_notice(title, message, *, parent=None, wait=False, action=None, standalone=False):
+def _show_emis_notice(title, message, *, parent=None, wait=False, action=None, standalone=False, align_parameters=False):
     parent = root if parent is None else parent
     dialog = tk.Toplevel(parent, background=emis_background)
     dialog.withdraw()
@@ -3210,15 +3245,37 @@ def _show_emis_notice(title, message, *, parent=None, wait=False, action=None, s
 
     card = ttk.Frame(dialog, style="Emis.Card.TFrame", padding=(18, 14))
     card.pack(padx=12, pady=12, fill="both", expand=True)
-    ttk.Label(card, text=title, style="Emis.Heading.TLabel").pack(anchor="w")
-    ttk.Label(card, text=message, justify="left", wraplength=460).pack(anchor="w", pady=(8, 12))
+    ttk.Label(card, text=title, style="Emis.Heading.TLabel").pack(anchor="center" if align_parameters else "w")
+    if align_parameters:
+        details = ttk.Frame(card)
+        details.pack(pady=(8, 12))
+        rows = []
+        caption_prefix = ""
+        for line in message.splitlines():
+            caption, separator, value = line.replace("：", ":", 1).partition(":")
+            if separator:
+                rows.append([caption_prefix + caption + ":", value.strip()])
+                caption_prefix = ""
+            elif rows:
+                rows[-1][1] += "\n" + line
+            else:
+                caption_prefix += line + "\n"
+        for row, (caption, value) in enumerate(rows):
+            ttk.Label(details, text=caption, foreground="#53645F", justify="right").grid(
+                row=row, column=0, sticky="e", padx=(0, 6), pady=2,
+            )
+            ttk.Label(details, text=value, justify="left").grid(
+                row=row, column=1, sticky="w", pady=2,
+            )
+    else:
+        ttk.Label(card, text=message, justify="left", wraplength=460).pack(anchor="w", pady=(8, 12))
     button = ttk.Button(card, text="OK", command=dialog.destroy, style="Emis.Primary.TButton")
     if action is None:
-        button.pack(anchor="e")
+        button.pack(anchor="center" if align_parameters else "e")
     else:
         label, callback = action
         button.configure(text=label, command=lambda: callback(dialog))
-        button.pack(anchor="e")
+        button.pack(anchor="center" if align_parameters else "e")
 
     dialog.bind("<Escape>", lambda _event: dialog.destroy())
     dialog.bind("<Return>", lambda _event: button.invoke())
@@ -3449,6 +3506,7 @@ def connect_scan(*, automatic=False):
                 tr("dlg_connected_msg").format(
                     meter_type, result_data["slave"], result_data["baud"], result_data["parity"]
                 ),
+                align_parameters=True,
             )
 
         elif error_msg:
@@ -4515,40 +4573,36 @@ def create_parameters_tab():
     def channel_card(parent, column, heading=None):
         card = ttk.Frame(parent, padding=(16, 14), style="Emis.Card.TFrame")
         card.grid(row=0, column=column, sticky="nsew", padx=5)
-        card.columnconfigure(1, weight=1)
+        card = ttk.Frame(card)
+        card.pack()
         row = 0
         if heading:
             ttk.Label(card, text=tr(heading), style="Emis.Heading.TLabel").grid(
-                row=row, column=0, columnspan=2, sticky="w", pady=(0, 7)
+                row=row, column=0, columnspan=2, pady=(0, 7)
             )
             row += 1
 
         labels = []
         for section, keys in (
             ("lbl_nominal", ("lbl_nom_v", "lbl_nom_i")),
-            ("lbl_energy", ("lbl_abs", "lbl_pos", "lbl_neg")),
+            ("lbl_energy", ("lbl_live_energy_abs", "lbl_live_energy_pos", "lbl_live_energy_neg")),
             ("lbl_current_params", ("lbl_voltage", "lbl_current", "lbl_power")),
         ):
             if labels:
                 ttk.Separator(card).grid(row=row, column=0, columnspan=2, sticky="ew", pady=7)
                 row += 1
             ttk.Label(card, text=tr(section).rstrip(":："), style="Emis.Heading.TLabel").grid(
-                row=row, column=0, columnspan=2, sticky="w", pady=(2, 3)
+                row=row, column=0, columnspan=2, pady=(2, 3)
             )
             row += 1
             for key in keys:
-                ttk.Label(card, text=tr(key).rstrip(":："), foreground="#53645F").grid(
-                    row=row, column=0, sticky="w", padx=(0, 12), pady=3
+                ttk.Label(card, text=tr(key).rstrip(":：") + ":", foreground="#53645F", justify="right").grid(
+                    row=row, column=0, sticky="e", padx=(0, 8), pady=3
                 )
                 value = ttk.Label(card, text=tr("status_disconnected"), font=("Consolas", 11), foreground=emis_text)
-                value.grid(row=row, column=1, sticky="nw", pady=3)
+                value.grid(row=row, column=1, sticky="w", pady=3)
                 labels.append(value)
                 row += 1
-                if key == "lbl_abs":
-                    ttk.Label(card, text=tr("lbl_abs_hint"), foreground="#53645F").grid(
-                        row=row, column=0, columnspan=2, sticky="w", pady=(0, 2)
-                    )
-                    row += 1
         return labels
 
     single = device_type == "single"
@@ -4586,53 +4640,84 @@ def _export_device_settings():
             tr("btn_save_settings_file"), tr("msg_export_type_required"), wait=True
         )
         return
-    if not stop_time_reader():
-        _show_emis_notice(tr("btn_save_settings_file"), tr("msg_export_retry"), wait=True)
-        return
-
+    previous_cursor = root.cget("cursor")
     root.config(cursor="watch")
+    root.tk.call("tk", "busy", "hold", root._w, "-cursor", "watch")
     root.update_idletasks()
-    try:
-        data = read_device_export(conn["port"], conn["slave"], conn["baud"], conn["parity"], device_type)
-    except Exception as error:
-        _show_emis_notice(tr("dlg_input_error"), str(error), wait=True)
-        return
-    finally:
-        start_time_reader()
-        root.config(cursor="")
+    connection = conn
+    meter_type = device_type
+    result_queue = queue.Queue()
 
-    serial_number = data["Сведения о приборе"]["Серийный номер"] or ""
-    safe_serial = "".join(char for char in serial_number if char.isalnum() or char in "-_")
-    date = data["Дата и время счётчика"].split(" ", 1)[0]
-    destination = filedialog.asksaveasfilename(
-        parent=root, title=tr("btn_save_settings_file"), defaultextension=".emis",
-        filetypes=[("ЭМИС", "*.emis")],
-        initialfile=f"Настройки СКВТ {safe_serial or 'без номера'} {date}.emis",
-    )
-    if not destination:
-        return
+    def read_in_background():
+        stopped = False
+        data = None
+        read_error = None
+        try:
+            stopped = stop_time_reader()
+            if stopped:
+                data = read_device_export(
+                    connection["port"], connection["slave"], connection["baud"],
+                    connection["parity"], meter_type,
+                )
+        except Exception as error:
+            read_error = str(error)
+        result_queue.put((stopped, data, read_error))
 
-    temporary_path = None
-    try:
-        encrypted = encrypt_snapshot(data)
-        with NamedTemporaryFile(
-            mode="wb", dir=os.path.dirname(destination),
-            suffix=".tmp", delete=False,
-        ) as stream:
-            temporary_path = stream.name
-            stream.write(encrypted)
-        os.replace(temporary_path, destination)
-    except (OSError, RuntimeError, ValueError) as error:
-        _show_emis_notice(tr("dlg_write_error"), str(error), wait=True)
-    else:
+    def finish():
+        try:
+            stopped, data, read_error = result_queue.get_nowait()
+        except queue.Empty:
+            root.after(100, finish)
+            return
+        try:
+            if stopped:
+                start_time_reader()
+        finally:
+            root.tk.call("tk", "busy", "forget", root._w)
+            root.config(cursor=previous_cursor)
+
+        if read_error is not None:
+            _show_emis_notice(tr("dlg_input_error"), read_error, wait=True)
+            return
+        if not stopped:
+            _show_emis_notice(tr("btn_save_settings_file"), tr("msg_export_retry"), wait=True)
+            return
+
+        serial_number = data["Сведения о приборе"]["Серийный номер"] or ""
+        safe_serial = "".join(char for char in serial_number if char.isalnum() or char in "-_")
+        date = data["Дата и время счётчика"].split(" ", 1)[0]
+        destination = filedialog.asksaveasfilename(
+            parent=root, title=tr("btn_save_settings_file"), defaultextension=".emis",
+            filetypes=[("ЭМИС", "*.emis")],
+            initialfile=f"Настройки СКВТ {safe_serial or 'без номера'} {date}.emis",
+        )
+        if not destination:
+            return
+
         temporary_path = None
-        _show_emis_notice(tr("dlg_write_success"), os.path.basename(destination), wait=True)
-    finally:
-        if temporary_path is not None:
-            try:
-                os.unlink(temporary_path)
-            except OSError:
-                pass
+        try:
+            encrypted = encrypt_snapshot(data)
+            with NamedTemporaryFile(
+                mode="wb", dir=os.path.dirname(destination),
+                suffix=".tmp", delete=False,
+            ) as stream:
+                temporary_path = stream.name
+                stream.write(encrypted)
+            os.replace(temporary_path, destination)
+        except (OSError, RuntimeError, ValueError) as error:
+            _show_emis_notice(tr("dlg_write_error"), str(error), wait=True)
+        else:
+            temporary_path = None
+            _show_emis_notice(tr("dlg_write_success"), os.path.basename(destination), wait=True)
+        finally:
+            if temporary_path is not None:
+                try:
+                    os.unlink(temporary_path)
+                except OSError:
+                    pass
+
+    threading.Thread(target=read_in_background, daemon=True).start()
+    root.after(100, finish)
 
 
 def create_settings_tab():
@@ -4640,7 +4725,7 @@ def create_settings_tab():
     global settings_max_i_a_label, settings_max_i_b_label
     global settings_sens_v_label, settings_sens_i_label
     global settings_decimal_combo
-    global settings_pulse_combos
+    global settings_pulse_combos, settings_sign_combos
 
     if device_type is None:
         return
@@ -4655,14 +4740,14 @@ def create_settings_tab():
     grid_frame = ttk.Frame(center_block)
     grid_frame.pack()
     ttk.Label(grid_frame, text=tr("tab_settings"), style="Emis.Heading.TLabel").grid(
-        row=0, column=0, columnspan=3, sticky="w", pady=(0, 8)
+        row=0, column=0, columnspan=3, pady=(0, 8)
     )
 
     def add_caption(row, key):
         ttk.Label(
-            grid_frame, text=tr(key).rstrip(":："), justify="left",
+            grid_frame, text=tr(key).rstrip(":：") + ":", justify="right",
             foreground="#53645F", wraplength=180,
-        ).grid(row=row, column=0, sticky="w", padx=(0, 14), pady=4)
+        ).grid(row=row, column=0, sticky="e", padx=(0, 8), pady=4)
 
     def add_editable_row(row, key, command):
         add_caption(row, key)
@@ -4670,11 +4755,11 @@ def create_settings_tab():
             grid_frame, text=tr("status_disconnected"), font=("Consolas", 11),
             foreground=emis_text, width=-12, anchor="w",
         )
-        value.grid(row=row, column=1, sticky="nw", pady=4)
+        value.grid(row=row, column=1, sticky="w", pady=4)
         button = ttk.Button(
             grid_frame, text=tr("btn_change"), command=command, width=10, state=control_state,
         )
-        button.grid(row=row, column=2, sticky="nw", pady=4, padx=(10, 0))
+        button.grid(row=row, column=2, sticky="w", pady=4, padx=(10, 0))
         settings_action_buttons.append(button)
         return value
 
@@ -4696,13 +4781,13 @@ def create_settings_tab():
         state="readonly" if control_state == "normal" else "disabled",
         width=8,
     )
-    settings_decimal_combo.grid(row=sensitivity_row + 2, column=1, sticky="nw", pady=4)
+    settings_decimal_combo.grid(row=sensitivity_row + 2, column=1, sticky="w", pady=4)
     settings_decimal_combo.bind('<<ComboboxSelected>>', _on_change_decimal_places)
 
     # Постоянная импульсного выхода: один или два канала.
     settings_pulse_combos = {}
 
-    channels = [("a", "lbl_pulse_constant_ch1")]
+    channels = [("a", "lbl_pulse_constant_ch1" if dual else "lbl_pulse_constant_single")]
     if device_type == "dual":
         channels.append(("b", "lbl_pulse_constant_ch2"))
 
@@ -4710,7 +4795,7 @@ def create_settings_tab():
         add_caption(row, label_key)
 
         pulse_value = ttk.Frame(grid_frame)
-        pulse_value.grid(row=row, column=1, columnspan=2, sticky="nw", pady=4)
+        pulse_value.grid(row=row, column=1, columnspan=2, sticky="w", pady=4)
         combo = ttk.Combobox(
             pulse_value,
             values=[str(value) for value in PULSE_CONSTANT_VALUES],
@@ -4727,16 +4812,28 @@ def create_settings_tab():
 
         ttk.Label(pulse_value, text=tr("unit_imp_kwh")).pack(side="left", padx=(6, 0))
 
+    settings_sign_combos = {}
+    for bit, key in enumerate(("lbl_voltage_sign", "lbl_current_sign")):
+        row = sensitivity_row + 3 + len(channels) + bit
+        add_caption(row, key)
+        combo = ttk.Combobox(
+            grid_frame, values=(tr("sign_signed"), tr("sign_unsigned")),
+            width=13, state="disabled",
+        )
+        combo.grid(row=row, column=1, columnspan=2, sticky="w", pady=4)
+        combo.bind("<<ComboboxSelected>>", lambda event, selected_bit=bit: _on_change_measurement_sign(selected_bit))
+        settings_sign_combos[bit] = combo
+
     ttk.Separator(center_block).pack(fill="x", pady=12)
     actions = ttk.Frame(center_block)
-    actions.pack(fill="x")
+    actions.pack()
     actions.columnconfigure(0, weight=1)
     for row, (caption, text, command) in enumerate((
         ("lbl_save_settings_file", "btn_save_settings_file", _export_device_settings),
         ("lbl_clear_energy", "btn_clear_energy", clear_energy_values),
     )):
-        ttk.Label(actions, text=tr(caption), foreground="#53645F").grid(
-            row=row, column=0, sticky="w", padx=(0, 14), pady=4
+        ttk.Label(actions, text=tr(caption).rstrip(":：") + ":", foreground="#53645F", justify="right").grid(
+            row=row, column=0, sticky="e", padx=(0, 8), pady=4
         )
         button = ttk.Button(
             actions, text=tr(text), command=command, style="Emis.Primary.TButton", state=control_state,
@@ -4763,15 +4860,17 @@ def create_info_tab():
 
     def add_heading(row, key):
         ttk.Label(grid_frame, text=tr(key).rstrip(":："), style="Emis.Heading.TLabel").grid(
-            row=row, column=0, columnspan=3, sticky="w", pady=(0, 8)
+            row=row, column=0, columnspan=3, pady=(0, 8)
         )
 
+    value_width = -17
+
     def add_row(row, key):
-        ttk.Label(grid_frame, text=tr(key).rstrip(":："), justify="left", foreground="#53645F").grid(
-            row=row, column=0, sticky="w", padx=(0, 14), pady=4
+        ttk.Label(grid_frame, text=tr(key).rstrip(":：") + ":", justify="right", foreground="#53645F").grid(
+            row=row, column=0, sticky="e", padx=(0, 8), pady=4
         )
-        value = ttk.Label(grid_frame, text=tr("status_disconnected"), font=("Consolas", 11), foreground=emis_text, width=-17, anchor="w")
-        value.grid(row=row, column=1, sticky="nw", pady=4)
+        value = ttk.Label(grid_frame, text=tr("status_disconnected"), font=("Consolas", 11), foreground=emis_text, width=value_width, anchor="w")
+        value.grid(row=row, column=1, sticky="w", pady=4)
         return value
 
     add_heading(0, "lbl_info_heading")
@@ -4803,7 +4902,7 @@ def create_info_tab():
         button.grid(
             row=row,
             column=2,
-            sticky="nw",
+            sticky="w",
             pady=4,
             padx=(10, 0),
         )
@@ -4828,11 +4927,16 @@ def create_info_tab():
     ttk.Separator(grid_frame).grid(row=7, column=0, columnspan=3, sticky="ew", pady=12)
 
     add_heading(8, "lbl_serial_decoding")
-    info_series_label = add_row(9, "lbl_meter_series")
-    info_channels_label = add_row(10, "lbl_info_channels")
-    info_power_supply_label = add_row(11, "lbl_power_supply")
-    info_manufacture_date_label = add_row(12, "lbl_manufacture_date")
-    info_sequence_number_label = add_row(13, "lbl_sequence_number")
+    decoding_frame = ttk.Frame(grid_frame)
+    decoding_frame.grid(row=9, column=0, columnspan=3)
+    grid_frame = decoding_frame
+    value_width = 0
+
+    info_series_label = add_row(0, "lbl_meter_series")
+    info_channels_label = add_row(1, "lbl_info_channels")
+    info_power_supply_label = add_row(2, "lbl_power_supply")
+    info_manufacture_date_label = add_row(3, "lbl_manufacture_date")
+    info_sequence_number_label = add_row(4, "lbl_sequence_number")
 
 
 def widget_exists(w):
@@ -4894,6 +4998,14 @@ def _check_settings_queue():
                 _refresh_active_tariff()
                 _refresh_tariff_schedule_table()
             # Обновляем постоянную импульсного выхода по каналам.
+            word = (settings or {}).get("sign_word")
+            for bit, combo in settings_sign_combos.items():
+                if word is None:
+                    combo.set("")
+                    combo.configure(state="disabled")
+                else:
+                    combo.current(int(bool(word & (1 << bit))))
+                    combo.configure(state="readonly" if conn and not settings_dialog_open and not operation_in_progress else "disabled")
             for channel, combo in settings_pulse_combos.items():
                 key = (
                     "pulse_constant_ch1"
@@ -5975,6 +6087,35 @@ def _on_change_pulse_constant(channel):
     threading.Thread(target=worker, daemon=True).start()
 
 
+def _on_change_measurement_sign(bit):
+    global settings_dialog_open
+    combo = settings_sign_combos[bit]
+    previous = (latest_verification_settings or {}).get("sign_word")
+    if previous is None or settings_dialog_open or not conn:
+        return
+    selected = combo.current()
+    if selected not in (0, 1):
+        return
+    settings_dialog_open = True
+    stopped = stop_time_reader()
+    try:
+        if not stopped:
+            _show_emis_notice(tr("dlg_warning"), tr("dlg_poll_stop_pending"), wait=True)
+            combo.current(int(bool(previous & (1 << bit))))
+            return
+        success, result = write_measurement_sign(conn["port"], conn["slave"], conn["baud"], conn["parity"], bit, bool(selected))
+        if success:
+            settings = dict(latest_verification_settings)
+            settings["sign_word"] = result
+            settings_update_queue.put(settings)
+        else:
+            combo.current(int(bool(previous & (1 << bit))))
+            _show_emis_notice(tr("dlg_write_error"), str(result), wait=True)
+    finally:
+        settings_dialog_open = False
+        start_time_reader()
+
+
 def _on_change_decimal_places(event=None):
     global settings_dialog_open
     previous_places = (latest_verification_settings or {}).get("decimal_places")
@@ -6611,7 +6752,7 @@ meter_status_captions = {}
 for field, caption in (("serial_number", "lbl_serial"), ("sw_version", "lbl_status_sw_version")):
     badge = ttk.Frame(meter_status_details, padding=(10, 5), style="Emis.Card.TFrame")
     badge.pack(side="left", padx=(8, 0))
-    caption_label = tk.Label(badge, text=tr(caption))
+    caption_label = tk.Label(badge, text=tr(caption).rstrip(":：") + ":")
     caption_label.pack(side="left")
     meter_status_captions[caption] = caption_label
     value_label = tk.Label(badge, text="—", font=("Consolas", 10))
@@ -6644,15 +6785,19 @@ notebook.add(tab_service_info, text=tr("tab_service_info"))
 service_info_card = ttk.Frame(tab_service_info, padding=(22, 16), style="Emis.Card.TFrame")
 service_info_card.pack(pady=20)
 service_info_heading = ttk.Label(service_info_card, text=tr("tab_service_info"), style="Emis.Heading.TLabel")
-service_info_heading.grid(row=0, column=0, columnspan=2, sticky="w", pady=(0, 8))
+service_info_heading.grid(row=0, column=0, columnspan=2, pady=(0, 8))
 service_info_captions = {}
 service_info_values = {}
-for row, (field, key) in enumerate((
+service_info_fields = (
+    ("technical_model", "lbl_technical_model"),
     ("firmware_version", "lbl_technical_firmware"),
     ("firmware_build_date", "lbl_firmware_build_date"),
-), start=1):
-    caption = ttk.Label(service_info_card, text=tr(key), foreground="#53645F")
-    caption.grid(row=row, column=0, sticky="w", padx=(0, 14), pady=4)
+    ("protocol_version", "lbl_technical_protocol"),
+    ("device_tag", "lbl_device_tag"),
+)
+for row, (field, key) in enumerate(service_info_fields, start=1):
+    caption = ttk.Label(service_info_card, text=tr(key).rstrip(":：") + ":", foreground="#53645F", justify="right")
+    caption.grid(row=row, column=0, sticky="e", padx=(0, 8), pady=4)
     value = ttk.Label(service_info_card, text="—", font=("Consolas", 11), foreground=emis_text, width=-13)
     value.grid(row=row, column=1, sticky="w", pady=4)
     service_info_captions[field] = caption
@@ -6737,7 +6882,7 @@ for column, (field, width) in enumerate((
 
 tariff_energy_table.configure(padx=1, pady=1)
 
-tariff_title = ttk.Label(tariff_energy_section, text=tr("lbl_current_tariff"), style="Emis.Heading.TLabel")
+tariff_title = ttk.Label(tariff_energy_section, text=tr("lbl_current_tariff").rstrip(":："), style="Emis.Heading.TLabel")
 active_tariff_label = ttk.Label(tariff_energy_section, text="—", font=("Consolas", 24), anchor="center")
 tariff_title.pack(pady=(12, 0))
 active_tariff_label.pack(pady=(4, 0))
@@ -6756,7 +6901,7 @@ connection_controls = ttk.Frame(root, padding=(12, 8), style="Emis.Card.TFrame")
 connection_controls.pack(before=notebook, fill="x", padx=12, pady=(0, 8))
 com_controls_frame = tk.Frame(connection_controls, background=emis_surface)
 com_controls_frame.grid(row=0, column=0, sticky="w")
-lbl_com_port = tk.Label(com_controls_frame, background=emis_surface, foreground=emis_text, text=tr("lbl_com_port"))
+lbl_com_port = tk.Label(com_controls_frame, background=emis_surface, foreground=emis_text, text=tr("lbl_com_port").rstrip(":：") + ":")
 lbl_com_port.pack(side="left")
 port_var = tk.StringVar(value=tr("status_no_ports"))
 port_menu = ttk.Combobox(com_controls_frame, textvariable=port_var, state="readonly", width=11)
@@ -6771,7 +6916,7 @@ disconnect_btn.pack(side="left")
 
 request_interval_row = tk.Frame(connection_controls, background=emis_surface)
 request_interval_row.grid(row=0, column=1, sticky="w", padx=(14, 0))
-request_interval_label = tk.Label(request_interval_row, background=emis_surface, foreground=emis_text, text=tr("lbl_request_interval"))
+request_interval_label = tk.Label(request_interval_row, background=emis_surface, foreground=emis_text, text=tr("lbl_request_interval").rstrip(":：") + ":")
 request_interval_label.pack(side="left", padx=(0, 3))
 applied_interval_ms = MODBUS_DEFAULT_REQUEST_INTERVAL_MS
 request_interval_display = tk.Label(
@@ -6800,7 +6945,7 @@ def _edit_request_interval():
     dialog.resizable(False, False)
     card = ttk.Frame(dialog, padding=(18, 14), style="Emis.Card.TFrame")
     card.pack(fill="both", expand=True, padx=10, pady=10)
-    ttk.Label(card, text=tr("lbl_request_interval"), style="Emis.Heading.TLabel").pack(anchor="w")
+    ttk.Label(card, text=tr("lbl_request_interval").rstrip(":：") + ":", style="Emis.Heading.TLabel").pack(anchor="w")
     ttk.Label(
         card, text=tr("request_interval_hint").format(value=MODBUS_MIN_REQUEST_INTERVAL_MS),
         foreground="#437467",
@@ -6875,7 +7020,7 @@ modbus_form = ttk.Frame(left_frame)
 modbus_form.pack()
 
 # Адрес
-lbl_address = ttk.Label(modbus_form, foreground="#53645F", text=tr("lbl_address"))
+lbl_address = ttk.Label(modbus_form, foreground="#53645F", text=tr("lbl_address").rstrip(":：") + ":")
 lbl_address.grid(row=1, column=0, sticky="e", padx=(0, 8), pady=4)
 addr_var = tk.StringVar(value="1")
 addr_combo = ttk.Entry(
@@ -6885,14 +7030,14 @@ addr_combo = ttk.Entry(
 addr_combo.grid(row=1, column=1, sticky="ew", pady=4)
 
 # Скорость
-lbl_baud = ttk.Label(modbus_form, foreground="#53645F", text=tr("lbl_baud"))
+lbl_baud = ttk.Label(modbus_form, foreground="#53645F", text=tr("lbl_baud").rstrip(":：") + ":")
 lbl_baud.grid(row=2, column=0, sticky="e", padx=(0, 8), pady=4)
 speed_var = tk.StringVar(value=str(9600))
 speed_combo = ttk.Combobox(modbus_form, textvariable=speed_var, values=[str(v) for v in BAUD_VALUES], state="readonly", width=6)
 speed_combo.grid(row=2, column=1, sticky="ew", pady=4)
 
 # Чётность
-lbl_parity = ttk.Label(modbus_form, foreground="#53645F", text=tr("lbl_parity"))
+lbl_parity = ttk.Label(modbus_form, foreground="#53645F", text=tr("lbl_parity").rstrip(":：") + ":")
 lbl_parity.grid(row=3, column=0, sticky="e", padx=(0, 8), pady=4)
 parity_var = tk.StringVar(value="Even")
 parity_combo = ttk.Combobox(modbus_form, textvariable=parity_var, values=PARITY_LIST, state="readonly", width=6)
@@ -6904,7 +7049,7 @@ write_btn.pack(pady=(12, 0))
 right_frame = ttk.Frame(content_frame, padding=(20, 16), style="Emis.Card.TFrame")
 right_frame.grid(row=0, column=1, sticky="nsew")
 
-# Надпись "Тип подключаемого счётчика:" — жирным
+# Надпись "Тип:" — жирным
 type_label_title = ttk.Label(right_frame, text=tr("lbl_device_type"), style="Emis.Heading.TLabel")
 type_label_title.pack(anchor="center", pady=(0, 8))
 
@@ -6924,7 +7069,7 @@ type_label.pack(pady=2)
 # 3. Статичные элементы вкладки "Дата и время"
 clock_panel = ttk.Frame(tab_time, padding=(24, 18), style="Emis.Card.TFrame")
 clock_panel.pack(pady=(28, 0))
-lbl_time_title = ttk.Label(clock_panel, text=tr("lbl_current_time"), style="Emis.Heading.TLabel")
+lbl_time_title = ttk.Label(clock_panel, text=tr("lbl_current_time").rstrip(":："), style="Emis.Heading.TLabel")
 lbl_time_title.pack()
 current_time_value = ttk.Label(
     clock_panel, text=tr("lbl_meter_time_unavailable"),
