@@ -108,10 +108,12 @@ class VirtualMeter:
         return self
 
     def read_registers(self, address, count, functioncode=3):
-        if address == REG_TIME_START and count == 3:
+        if address == REG_TIME_START and count in (3, 4):
             current_time = self._clock + timedelta(seconds=int(monotonic() - self._clock_started))
             encoded = bytes.fromhex(current_time.strftime("%y%m%d%H%M%S"))
-            return [int.from_bytes(encoded[i:i + 2], "big") for i in (0, 2, 4)]
+            words = [int.from_bytes(encoded[i:i + 2], "big") for i in (0, 2, 4)]
+            words.append(current_time.isoweekday())
+            return words[:count]
         return [self._words.get(address + index, 0) for index in range(count)]
 
     def read_register(self, address, number_of_decimals=0, functioncode=3):
@@ -120,7 +122,7 @@ class VirtualMeter:
 
     def write_registers(self, address, values):
         if address == REG_TIME_START:
-            digits = b"".join(word.to_bytes(2, "big") for word in values).hex()
+            digits = b"".join(word.to_bytes(2, "big") for word in values[:3]).hex()
             self._clock = datetime.strptime("20" + digits, "%Y%m%d%H%M%S")
             self._clock_started = monotonic()
         self._store(address, values)

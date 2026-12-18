@@ -535,7 +535,7 @@ def check_meter_connection(port, slave, baud, parity):
 
 
 def read_device_time(port, slave, baud, parity):
-    """Читает дату и время из регистров 0xB001–0xB003 (формат BCD).
+    """Читает дату и время из регистров 0xB001–0xB004 (формат BCD).
 
     Структура регистров:
         - 0xB001: [YY][MM] → год (2 цифры), месяц
@@ -557,7 +557,7 @@ def read_device_time(port, slave, baud, parity):
     try:
         dev = make_instrument(port, slave, baud, PARITY_MAP[parity])
         try:
-            regs = dev.read_registers(REG_TIME_START, 3, functioncode=3)
+            regs = dev.read_registers(REG_TIME_START, 4, functioncode=3)
             YY = bcd_to_int((regs[0] >> 8) & 0xFF)
             MM = bcd_to_int(regs[0] & 0xFF)
             DD = bcd_to_int((regs[1] >> 8) & 0xFF)
@@ -573,6 +573,7 @@ def read_device_time(port, slave, baud, parity):
                 "hour": HH,
                 "minute": mm,
                 "second": SS,
+                "weekday": regs[3] & 0xFF,
             }
             return True, {"formatted": formatted, "data": time_data}
         finally:
@@ -582,7 +583,7 @@ def read_device_time(port, slave, baud, parity):
 
     
 def write_device_time(port, slave, baud, parity, year, month, day, hour, minute, second):
-    """Записывает дату и время в регистры 0xB001–0xB003 (в формате BCD).
+    """Записывает дату и время в регистры 0xB001–0xB004 (в формате BCD).
 
     Args:
         port (str): COM-порт.
@@ -616,11 +617,13 @@ def write_device_time(port, slave, baud, parity, year, month, day, hour, minute,
         reg1 = (int_to_bcd(YY) << 8) | int_to_bcd(month)
         reg2 = (int_to_bcd(day) << 8) | int_to_bcd(hour)
         reg3 = (int_to_bcd(minute) << 8) | int_to_bcd(second)
+        weekday = datetime.datetime(year, month, day, hour, minute, second).isoweekday()
+        reg4 = int_to_bcd(weekday)
         dev = make_instrument(port, slave, baud, PARITY_MAP[parity])
         try:
             dev.write_register(REG_EN_PROG, 0x5AA5, functioncode=6)
             time.sleep(0.1)
-            dev.write_registers(REG_TIME_START, [reg1, reg2, reg3])
+            dev.write_registers(REG_TIME_START, [reg1, reg2, reg3, reg4])
             return True, "OK"
         finally:
             dev.serial.close()

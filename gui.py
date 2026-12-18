@@ -192,6 +192,14 @@ TRANSLATIONS = {
 
         # Вкладка "Дата и время"
         "lbl_current_time": "Время и дата счётчика",
+        "lbl_weekday": "День недели:",
+        "weekday_1": "Понедельник",
+        "weekday_2": "Вторник",
+        "weekday_3": "Среда",
+        "weekday_4": "Четверг",
+        "weekday_5": "Пятница",
+        "weekday_6": "Суббота",
+        "weekday_7": "Воскресенье",
         "lbl_meter_time_unavailable": "—",
         "btn_time_settings": "Настроить вручную",
         "btn_sync_pc": "Синхронизировать с ПК",
@@ -480,6 +488,14 @@ TRANSLATIONS = {
 
         # Date & Time tab
         "lbl_current_time": "Meter time and date",
+        "lbl_weekday": "Day of week:",
+        "weekday_1": "Monday",
+        "weekday_2": "Tuesday",
+        "weekday_3": "Wednesday",
+        "weekday_4": "Thursday",
+        "weekday_5": "Friday",
+        "weekday_6": "Saturday",
+        "weekday_7": "Sunday",
         "lbl_meter_time_unavailable": "—",
         "btn_time_settings": "Set manually",
         "btn_sync_pc": "Sync with PC",
@@ -767,6 +783,14 @@ TRANSLATIONS = {
 
         # 日期时间选项卡
         "lbl_current_time": "电表时间和日期",
+        "lbl_weekday": "星期：",
+        "weekday_1": "星期一",
+        "weekday_2": "星期二",
+        "weekday_3": "星期三",
+        "weekday_4": "星期四",
+        "weekday_5": "星期五",
+        "weekday_6": "星期六",
+        "weekday_7": "星期日",
         "lbl_meter_time_unavailable": "—",
         "btn_time_settings": "手动设置",
         "btn_sync_pc": "与电脑同步",
@@ -1341,6 +1365,8 @@ def set_language(lang_code):
         lbl_time_title.config(text=tr("lbl_current_time").rstrip(":："))
         if not conn:
             _show_meter_time("")
+        else:
+            _show_meter_time((latest_meter_time_text or "", latest_meter_weekday))
         lbl_com_port.config(text=tr("lbl_com_port").rstrip(":：") + ":")
         request_interval_label.config(text=tr("lbl_request_interval").rstrip(":：") + ":")
         request_interval_button.config(text=tr("btn_change"))
@@ -1755,7 +1781,7 @@ def _time_reader_worker():
                     continue
                 if not success:
                     raise OSError(result)
-                time_update_queue.put(result["formatted"])
+                time_update_queue.put((result["formatted"], result["data"]["weekday"]))
                 next_read["clock"] = time.monotonic() + 1
 
             if (
@@ -1854,6 +1880,7 @@ def _clock_date_text(iso_date):
     return iso_date
 
 latest_meter_time_text = None
+latest_meter_weekday = None
 
 def _scroll_tariff_schedule(event):
     if event.delta:
@@ -1916,13 +1943,25 @@ def _refresh_active_tariff():
 
 
 def _show_meter_time(value):
-    global latest_meter_time_text
+    from datetime import datetime
+    global latest_meter_time_text, latest_meter_weekday
+    if isinstance(value, tuple):
+        value, weekday = value
+    else:
+        try:
+            weekday = datetime.strptime(value, "%Y-%m-%d %H:%M:%S").isoweekday()
+        except (TypeError, ValueError):
+            weekday = None
     latest_meter_time_text = value
+    latest_meter_weekday = weekday
     _refresh_active_tariff()
     date, _, clock = value.partition(" ")
     text = f"{clock}  {_clock_date_text(date)}" if clock else tr("lbl_meter_time_unavailable")
-    current_time_value.config(text=text)
 
+
+    name = tr(f"weekday_{weekday}") if isinstance(weekday, int) and 1 <= weekday <= 7 else "—"
+    current_time_value.configure(text=f"{text}  {name}" if clock else text)
+    return name
 
 def _check_time_queue():
     """Обрабатывает очередь обновления времени."""
@@ -3898,6 +3937,7 @@ def open_time_settings():
         wait_win = None
         try:
             root.config(cursor="watch")
+            win.config(cursor="watch")
             root.update_idletasks()
 
             wait_win = tk.Toplevel(win, background=emis_background)
@@ -3906,6 +3946,7 @@ def open_time_settings():
             wait_win.transient(win)
             wait_win.grab_set()
             wait_win.config(cursor="watch")
+            wait_win.protocol("WM_DELETE_WINDOW", lambda: None)
 
             card = ttk.Frame(wait_win, style="Emis.Card.TFrame", padding=(18, 14))
             card.pack(padx=12, pady=12, fill="both", expand=True)
@@ -3924,23 +3965,45 @@ def open_time_settings():
             root.update()
 
             manual_write_in_progress = True
-            stop_time_reader()
-            time.sleep(0.5)
-
             selected_date = cal.selection_get()
             hour_str = hour_var.get().strip()
             minute_str = minute_var.get().strip()
+            connection = conn
+            result_queue = queue.Queue()
+            finished = tk.BooleanVar(master=root, value=False)
 
-            success_read, cur = read_device_time(conn["port"], conn["slave"], conn["baud"], conn["parity"])
-            cur = cur["data"] if success_read else {"year": 2025, "month": 1, "day": 1, "hour": 0, "minute": 0, "second": 0}
+            def write_in_background():
+                try:
+                    if not stop_time_reader():
+                        raise RuntimeError("Modbus polling is still stopping")
+                    time.sleep(0.5)
+                    args = (connection["port"], connection["slave"], connection["baud"], connection["parity"])
+                    success_read, cur = read_device_time(*args)
+                    if not success_read:
+                        raise RuntimeError(str(cur))
+                    cur = cur["data"]
+                    Y, M, D = selected_date.year, selected_date.month, selected_date.day
+                    H = int(hour_str) if hour_str else cur["hour"]
+                    m = int(minute_str) if minute_str else cur["minute"]
+                    S = cur["second"]
+                    success, msg = write_device_time(*args, Y, M, D, H, m, S)
+                    time.sleep(1.0)
+                    result_queue.put((success, msg, (Y, M, D, H, m, S)))
+                except Exception as error:
+                    result_queue.put((False, str(error), None))
 
-            Y, M, D = selected_date.year, selected_date.month, selected_date.day
-            H = int(hour_str) if hour_str else cur["hour"]
-            m = int(minute_str) if minute_str else cur["minute"]
-            S = cur["second"]
+            def check_write_result():
+                if result_queue.empty():
+                    root.after(50, check_write_result)
+                else:
+                    finished.set(True)
 
-            success, msg = write_device_time(conn["port"], conn["slave"], conn["baud"], conn["parity"], Y, M, D, H, m, S)
-            time.sleep(1.0)
+            threading.Thread(target=write_in_background, daemon=True).start()
+            root.after(50, check_write_result)
+            root.wait_variable(finished)
+            success, msg, written_time = result_queue.get()
+            if written_time is not None:
+                Y, M, D, H, m, S = written_time
 
             if wait_win and wait_win.winfo_exists():
                 wait_win.destroy()
@@ -3948,6 +4011,8 @@ def open_time_settings():
 
             root.attributes('-disabled', False)
             root.config(cursor="")
+            if win.winfo_exists():
+                win.config(cursor="")
             root.update_idletasks()
 
             if not success:
@@ -3968,12 +4033,16 @@ def open_time_settings():
             if wait_win and wait_win.winfo_exists(): wait_win.destroy()
             root.attributes('-disabled', False)
             root.config(cursor="")
+            if win.winfo_exists():
+                win.config(cursor="")
             root.update_idletasks()
             messagebox.showerror(tr("dlg_input_error"), f"{tr('dlg_write_failed')}:\n{e}", parent=win)
         finally:
             if wait_win and wait_win.winfo_exists(): wait_win.destroy()
             root.attributes('-disabled', False)
             root.config(cursor="")
+            if win.winfo_exists():
+                win.config(cursor="")
             root.update_idletasks()
             manual_write_in_progress = False
             start_time_reader()
@@ -4016,8 +4085,8 @@ def sync_pc_time():
                 messagebox.showerror(tr("dlg_sync_error"), result)
             return
 
-        _show_emis_notice(tr("dlg_write_success"), tr("dlg_sync_success").format(result), wait=True)
-        _show_meter_time(result)
+        weekday_name = _show_meter_time(result)
+        _show_emis_notice(tr("dlg_write_success"), tr("dlg_sync_success").format(result + "  " + weekday_name), wait=True)
         # Принудительно обновляем очередь времени
         time_update_queue.put(result)
         root.after(0, _check_time_queue)
@@ -7073,9 +7142,10 @@ lbl_time_title = ttk.Label(clock_panel, text=tr("lbl_current_time").rstrip(":：
 lbl_time_title.pack()
 current_time_value = ttk.Label(
     clock_panel, text=tr("lbl_meter_time_unavailable"),
-    font=("Consolas", 24), width=21, anchor="center",
+    font=("Consolas", 11), anchor="center",
 )
 current_time_value.pack(pady=(6, 0))
+_show_meter_time("")
 
 time_btn_frame = ttk.Frame(clock_panel)
 time_btn_frame.pack(pady=(20, 0))
