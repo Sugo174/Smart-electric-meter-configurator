@@ -224,13 +224,13 @@ TRANSLATIONS = {
         "lbl_nom_i": "Номинальный ток:",
 
         # Вкладка "Настройки прибора"
-        "lbl_max_current": "Максимальный ток:",
-        "lbl_max_current_a": "Максимальный ток канала A:",
-        "lbl_max_current_b": "Максимальный ток канала B:",
+        "lbl_max_current": "Номинальный ток:",
+        "lbl_max_current_a": "Номинальный ток канала A:",
+        "lbl_max_current_b": "Номинальный ток канала B:",
         "lbl_sens_voltage": "Порог чувствительности напряжения:",
         "lbl_sens_current": "Порог чувствительности тока:",
-        "lbl_pulse_constant_ch1": "Постоянная имп. выхода, канал A:",
-        "lbl_pulse_constant_ch2": "Постоянная имп. выхода, канал B:",
+        "lbl_pulse_constant_ch1": "Постоянная имп. выхода,\nканал A:",
+        "lbl_pulse_constant_ch2": "Постоянная имп. выхода,\nканал B:",
         "unit_imp_kwh": "имп/кВт·ч",
         "lbl_decimal": "Десятичных знаков энергии:",
         "lbl_tariff": "Тарифных отрезков:",
@@ -248,6 +248,8 @@ TRANSLATIONS = {
         "btn_tariff_schedule": "Настроить расписание",
         "dlg_tariff_schedule": "Настройка тарифного расписания",
         "lbl_tariff_start_time": "Время начала",
+        "lbl_tariff_end_time": "Конец",
+        "lbl_current_tariff_schedule": "Текущее тарифное расписание",
         "lbl_tariff_number": "Тариф",
         "btn_add_period": "Добавить период",
         "btn_remove_period": "Удалить",
@@ -340,10 +342,10 @@ TRANSLATIONS = {
         "dlg_disconnected": "Устройство отключено. Проверьте питание и подключение.",
 
         # Диалоги изменения настроек
-        "dlg_max_current_a": "Максимальный ток канала А",
-        "dlg_max_current_a_prompt": "Введите максимальный ток канала А (А):",
-        "dlg_max_current_b": "Максимальный ток канала B",
-        "dlg_max_current_b_prompt": "Введите максимальный ток канала B (А):",
+        "dlg_max_current_a": "Номинальный ток канала А",
+        "dlg_max_current_a_prompt": "Введите номинальный ток канала А (А):",
+        "dlg_max_current_b": "Номинальный ток канала B",
+        "dlg_max_current_b_prompt": "Введите номинальный ток канала B (А):",
         "dlg_sens_voltage": "Порог чувствительности напряжения",
         "dlg_sens_voltage_prompt": "Введите порог чувствительности напряжения (%):",
         "dlg_sens_current": "Порог чувствительности тока",
@@ -498,9 +500,9 @@ TRANSLATIONS = {
         "lbl_nom_i": "Nom. Current:",
 
         # Device Settings tab
-        "lbl_max_current": "Max Current:",
-        "lbl_max_current_a": "Max Current Channel A:",
-        "lbl_max_current_b": "Max Current Channel B:",
+        "lbl_max_current": "Nominal Current:",
+        "lbl_max_current_a": "Nominal Current Channel A:",
+        "lbl_max_current_b": "Nominal Current Channel B:",
         "lbl_sens_voltage": "Voltage Sensitivity Threshold:",
         "lbl_sens_current": "Current Sensitivity Threshold:",
         "lbl_pulse_constant_ch1": "Pulse constant, channel A:",
@@ -522,6 +524,8 @@ TRANSLATIONS = {
         "btn_tariff_schedule": "Configure schedule",
         "dlg_tariff_schedule": "Tariff Schedule",
         "lbl_tariff_start_time": "Start time",
+        "lbl_tariff_end_time": "End",
+        "lbl_current_tariff_schedule": "Current tariff schedule",
         "lbl_tariff_number": "Tariff",
         "btn_add_period": "Add period",
         "btn_remove_period": "Remove",
@@ -614,10 +618,10 @@ TRANSLATIONS = {
         "dlg_disconnected": "Device disconnected. Check power and connection.",
 
         # Settings change dialogs
-        "dlg_max_current_a": "Max Current Channel A",
-        "dlg_max_current_a_prompt": "Enter max current for channel A (A):",
-        "dlg_max_current_b": "Max Current Channel B",
-        "dlg_max_current_b_prompt": "Enter max current for channel B (A):",
+        "dlg_max_current_a": "Nominal Current Channel A",
+        "dlg_max_current_a_prompt": "Enter nominal current for channel A (A):",
+        "dlg_max_current_b": "Nominal Current Channel B",
+        "dlg_max_current_b_prompt": "Enter nominal current for channel B (A):",
         "dlg_sens_voltage": "Voltage Sensitivity",
         "dlg_sens_voltage_prompt": "Enter voltage sensitivity threshold (%):",
         "dlg_sens_current": "Current Sensitivity",
@@ -772,9 +776,9 @@ TRANSLATIONS = {
         "lbl_nom_i": "额定电流:",
 
         # 设备设置选项卡
-        "lbl_max_current": "最大电流:",
-        "lbl_max_current_a": "通道A最大电流:",
-        "lbl_max_current_b": "通道B最大电流:",
+        "lbl_max_current": "额定电流:",
+        "lbl_max_current_a": "通道A额定电流:",
+        "lbl_max_current_b": "通道B额定电流:",
         "lbl_sens_voltage": "电压灵敏度阈值:",
         "lbl_sens_current": "电流灵敏度阈值:",
         "lbl_pulse_constant_ch1": "通道A脉冲常数:",
@@ -796,6 +800,8 @@ TRANSLATIONS = {
         "btn_tariff_schedule": "设置费率时段",
         "dlg_tariff_schedule": "费率时段设置",
         "lbl_tariff_start_time": "开始时间",
+        "lbl_tariff_end_time": "结束",
+        "lbl_current_tariff_schedule": "当前费率时段表",
         "lbl_tariff_number": "费率",
         "btn_add_period": "添加时段",
         "btn_remove_period": "删除",
@@ -884,10 +890,10 @@ TRANSLATIONS = {
         "dlg_disconnected": "设备已断开。请检查电源和连接。",
 
         # 设置更改对话框
-        "dlg_max_current_a": "通道A最大电流",
-        "dlg_max_current_a_prompt": "输入通道A最大电流 (А):",
-        "dlg_max_current_b": "通道B最大电流",
-        "dlg_max_current_b_prompt": "输入通道B最大电流 (А):",
+        "dlg_max_current_a": "通道A额定电流",
+        "dlg_max_current_a_prompt": "输入通道A额定电流 (А):",
+        "dlg_max_current_b": "通道B额定电流",
+        "dlg_max_current_b_prompt": "输入通道B额定电流 (А):",
         "dlg_sens_voltage": "电压灵敏度",
         "dlg_sens_voltage_prompt": "输入电压灵敏度阈值 (%):",
         "dlg_sens_current": "电流灵敏度",
@@ -1264,7 +1270,11 @@ def set_language(lang_code):
     for field, key in (("firmware_version", "lbl_technical_firmware"), ("firmware_build_date", "lbl_firmware_build_date")):
         service_info_captions[field].config(text=tr(key))
     tariff_title.configure(text=tr("lbl_current_tariff"))
-    tariff_schedule_label.configure(text=tr("lbl_tariff_schedule"))
+    tariff_schedule_title.configure(text=tr("lbl_current_tariff_schedule"))
+    tariff_schedule_headings["tariff"].configure(text=tr("tariff_energy_tariff"))
+    tariff_schedule_headings["start"].configure(text=tr("lbl_tariff_start_time"))
+    tariff_schedule_headings["end"].configure(text=tr("lbl_tariff_end_time"))
+    _refresh_tariff_schedule_table()
     tariff_schedule_button.configure(text=tr("btn_tariff_schedule"))
 
     for field, key in (
@@ -1809,6 +1819,53 @@ def _clock_date_text(iso_date):
     return iso_date
 
 latest_meter_time_text = None
+
+def _scroll_tariff_schedule(event):
+    if event.delta:
+        steps = max(1, abs(event.delta) // 120)
+        tariff_schedule_canvas.yview_scroll(-steps if event.delta > 0 else steps, "units")
+    return "break"
+
+
+def _refresh_tariff_schedule_table():
+    periods = latest_tariff_periods if conn else None
+    rows = []
+    if periods:
+        starts = [hour * 3600 + minute * 60 for hour, minute, _tariff in periods]
+        for index, (_, _, tariff) in enumerate(periods):
+            start = starts[index]
+            end = starts[(index + 1) % len(starts)]
+            start_text = f"{start // 3600:02d}:{start // 60 % 60:02d}:00"
+            end_text = f"{end // 3600:02d}:{end // 60 % 60:02d}:{end % 60:02d}"
+            rows.append((index + 1, tariff, start_text, end_text))
+    else:
+        rows.append(("—", "—", "—", "—"))
+
+    visible_start = tariff_schedule_canvas.yview()[0]
+    row_count = len(rows)
+    rows.extend([("", "", "", "")] * max(0, 5 - row_count))
+    for widget in tariff_schedule_table.winfo_children():
+        widget.destroy()
+    for row, values in enumerate(rows):
+        for column, value in enumerate(values):
+            cell = ttk.Label(tariff_schedule_table, text=value, anchor="center", padding=(6, 3))
+            cell.grid(
+                row=row, column=column, sticky="nsew", padx=(1, 0), pady=(1, 0)
+            )
+            cell.bind("<MouseWheel>", _scroll_tariff_schedule)
+    tariff_schedule_table.update_idletasks()
+    height = tariff_schedule_table.winfo_reqheight()
+    row_height = height / len(rows)
+    tariff_schedule_canvas.configure(height=min(height, round(row_height * 5)), yscrollincrement=max(1, round(row_height)))
+    tariff_schedule_canvas.configure(scrollregion=(0, 0, tariff_schedule_table.winfo_reqwidth(), height))
+    if row_count > 5:
+        tariff_schedule_scroll.pack(side="right", fill="y", before=tariff_schedule_canvas)
+        tariff_schedule_header.pack_configure(padx=(0, tariff_schedule_scroll.winfo_reqwidth()))
+    else:
+        tariff_schedule_scroll.pack_forget()
+        tariff_schedule_header.pack_configure(padx=0)
+    tariff_schedule_canvas.yview_moveto(visible_start if row_count > 5 else 0)
+
 
 def _refresh_active_tariff():
     from datetime import datetime
@@ -2972,7 +3029,7 @@ def _refresh_tariff_energy():
     dual = device_type == "dual"
     if dual:
         if not tariff_energy_switch.winfo_manager():
-            tariff_energy_switch.pack(before=tariff_energy_table)
+            tariff_energy_switch.pack(after=tariff_energy_table, pady=(10, 0))
         _draw_tariff_energy_switch()
     else:
         tariff_energy_switch.pack_forget()
@@ -4652,13 +4709,15 @@ def create_settings_tab():
     for row, (channel, label_key) in enumerate(channels, start=sensitivity_row + 3):
         add_caption(row, label_key)
 
+        pulse_value = ttk.Frame(grid_frame)
+        pulse_value.grid(row=row, column=1, columnspan=2, sticky="nw", pady=4)
         combo = ttk.Combobox(
-            grid_frame,
+            pulse_value,
             values=[str(value) for value in PULSE_CONSTANT_VALUES],
             state="disabled",
             width=8,
         )
-        combo.grid(row=row, column=1, sticky="nw", pady=4)
+        combo.pack(side="left")
         settings_pulse_combos[channel] = combo
         combo.bind(
             "<<ComboboxSelected>>",
@@ -4666,13 +4725,7 @@ def create_settings_tab():
                 _on_change_pulse_constant(selected_channel),
         )
 
-        tk.Label(
-            grid_frame,
-            text=tr("unit_imp_kwh"),
-        ).grid(
-            row=row, column=2, sticky="nw",
-            pady=4, padx=(10, 0),
-        )
+        ttk.Label(pulse_value, text=tr("unit_imp_kwh")).pack(side="left", padx=(6, 0))
 
     ttk.Separator(center_block).pack(fill="x", pady=12)
     actions = ttk.Frame(center_block)
@@ -4825,6 +4878,7 @@ def _check_settings_queue():
                     if category == "schedule":
                         latest_tariff_periods = value
                         _refresh_active_tariff()
+                        _refresh_tariff_schedule_table()
                     elif category == "energy":
                         tariff_energy_snapshot = (connection, value)
                         _refresh_tariff_energy()
@@ -4838,6 +4892,7 @@ def _check_settings_queue():
             if settings is None or "tariff_periods" in settings:
                 latest_tariff_periods = None if settings is None else settings["tariff_periods"]
                 _refresh_active_tariff()
+                _refresh_tariff_schedule_table()
             # Обновляем постоянную импульсного выхода по каналам.
             for channel, combo in settings_pulse_combos.items():
                 key = (
@@ -6603,15 +6658,45 @@ for row, (field, key) in enumerate((
     service_info_captions[field] = caption
     service_info_values[field] = value
 
-tariff_panel = ttk.Frame(tab_tariff, padding=(24, 18), style="Emis.Card.TFrame")
-tariff_panel.pack(pady=(28, 0))
-tariff_title = ttk.Label(tariff_panel, text=tr("lbl_current_tariff"), style="Emis.Heading.TLabel")
-tariff_title.pack()
-active_tariff_label = ttk.Label(tariff_panel, text="—", font=("Consolas", 24), anchor="center")
-active_tariff_label.pack(pady=(6, 0))
+tariff_cards = tk.Frame(tab_tariff, background=emis_background)
+tariff_cards.pack(padx=12, pady=(20, 12))
+tariff_panel = ttk.Frame(tariff_cards, padding=(16, 16), style="Emis.Card.TFrame")
+tariff_panel.grid(row=0, column=0, sticky="nsew", padx=(0, 10))
 
-tariff_energy_section = ttk.Frame(tariff_panel, style="Emis.Card.TFrame")
-tariff_energy_section.pack(pady=(14, 0), fill="x")
+
+tariff_schedule_title = ttk.Label(tariff_panel, style="Emis.Heading.TLabel")
+tariff_schedule_title.pack(pady=(0, 6))
+tariff_schedule_frame = ttk.Frame(tariff_panel)
+tariff_schedule_frame.pack(fill="x")
+tariff_schedule_header = tk.Frame(tariff_schedule_frame, background="#CBD7D5", padx=1, pady=1)
+tariff_schedule_header.pack(fill="x")
+tariff_schedule_headings = {}
+for column, (field, width) in enumerate((("number", 36), ("tariff", 64), ("start", 94), ("end", 94))):
+    tariff_schedule_header.grid_columnconfigure(column, minsize=width, weight=1)
+    heading = ttk.Label(tariff_schedule_header, anchor="center", padding=(6, 4))
+    heading.grid(row=0, column=column, sticky="nsew", padx=(1, 0), pady=(1, 0))
+    tariff_schedule_headings[field] = heading
+    if field == "number":
+        heading.configure(text="№")
+
+tariff_schedule_body = ttk.Frame(tariff_schedule_frame)
+tariff_schedule_body.pack(fill="x")
+tariff_schedule_canvas = tk.Canvas(tariff_schedule_body, width=292, highlightthickness=0, background="#CBD7D5")
+tariff_schedule_canvas.pack(side="left", fill="x", expand=True)
+tariff_schedule_canvas.bind("<MouseWheel>", _scroll_tariff_schedule)
+tariff_schedule_scroll = ttk.Scrollbar(tariff_schedule_body, orient="vertical", command=tariff_schedule_canvas.yview)
+tariff_schedule_canvas.configure(yscrollcommand=tariff_schedule_scroll.set)
+tariff_schedule_table = tk.Frame(tariff_schedule_canvas, background="#CBD7D5", padx=1, pady=1)
+tariff_schedule_canvas_window = tariff_schedule_canvas.create_window((0, 0), window=tariff_schedule_table, anchor="nw")
+for column, width in enumerate((36, 64, 94, 94)):
+    tariff_schedule_table.grid_columnconfigure(column, minsize=width, weight=1)
+
+tariff_schedule_canvas.bind("<Configure>", lambda event: tariff_schedule_canvas.itemconfigure(
+    tariff_schedule_canvas_window, width=event.width
+))
+
+tariff_energy_section = ttk.Frame(tariff_cards, padding=(16, 16), style="Emis.Card.TFrame")
+tariff_energy_section.grid(row=0, column=1, sticky="nsew")
 tariff_energy_title = ttk.Label(tariff_energy_section, style="Emis.Heading.TLabel")
 tariff_energy_title.pack(pady=(0, 6))
 
@@ -6630,7 +6715,7 @@ tariff_energy_switch.bind("<FocusIn>", lambda event: _draw_tariff_energy_switch(
 tariff_energy_switch.bind("<FocusOut>", lambda event: _draw_tariff_energy_switch())
 
 tariff_energy_table = tk.Frame(tariff_energy_section, background="#CBD7D5")
-tariff_energy_table.pack(pady=(6, 0), fill="x")
+tariff_energy_table.pack(fill="x")
 
 tariff_energy_headings = {}
 tariff_energy_cells = [[] for _ in range(5)]
@@ -6652,15 +6737,18 @@ for column, (field, width) in enumerate((
 
 tariff_energy_table.configure(padx=1, pady=1)
 
+tariff_title = ttk.Label(tariff_energy_section, text=tr("lbl_current_tariff"), style="Emis.Heading.TLabel")
+active_tariff_label = ttk.Label(tariff_energy_section, text="—", font=("Consolas", 24), anchor="center")
+tariff_title.pack(pady=(12, 0))
+active_tariff_label.pack(pady=(4, 0))
+
 tariff_actions = ttk.Frame(tariff_panel)
 tariff_actions.pack(pady=(20, 0))
-tariff_schedule_label = ttk.Label(tariff_actions, text=tr("lbl_tariff_schedule"))
-tariff_schedule_label.pack(side="left", padx=(0, 8))
 tariff_schedule_button = ttk.Button(
     tariff_actions, text=tr("btn_tariff_schedule"),
     command=show_tariff_schedule_dialog, style="Emis.Primary.TButton", state="disabled",
 )
-tariff_schedule_button.pack(side="left")
+tariff_schedule_button.pack()
 
 
 # 2. Статичные элементы вкладки "Соединение"
