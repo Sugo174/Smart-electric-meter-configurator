@@ -305,6 +305,8 @@ TRANSLATIONS = {
             "и питания, месяц от 01 до 12."
         ),
         "info_autofill_busy": "Заполнение данных прибора…",
+        "btn_autofill_dlt": "Записать из DL/T 645",
+        "lbl_dlt_registers": "Регистры DL/T 645",
 
         # Расшифровка серийного номера
         "lbl_serial_decoding": "Расшифровка серийного номера:",
@@ -326,6 +328,8 @@ TRANSLATIONS = {
         "dlg_search": "Поиск устройства",
         "dlg_offer_auto_scan": 'Счётчик не ответил с выбранными параметрами Modbus.\n\nЗапустить автопоиск? Полная проверка может занять несколько минут.',
         "dlg_searching": "Поиск устройства",
+        "meter_number_prompt": "Введите 12-значный номер счётчика с дисплея.",
+        "meter_number_write_warning": "При изменении номера на линии должен быть только один физический счётчик. Подтвердите подключение.",
         "dlg_connected": "Подключен счётчик:",
         "dlg_connected_msg": "Тип: СКВТ ЭЭ-977\n{}\nАдрес: {}\nСкорость: {}\nЧётность: {}",
         "dlg_write_params_warning": "Изменение параметров связи приведет к разрыву соединения. Продолжить?",
@@ -600,6 +604,8 @@ TRANSLATIONS = {
             "and a month from 01 to 12."
         ),
         "info_autofill_busy": "Filling in meter information…",
+        "btn_autofill_dlt": "Fill from DL/T 645",
+        "lbl_dlt_registers": "DL/T 645 registers",
 
         # Serial number decoding
         "lbl_serial_decoding": "Serial Number Decoding:",
@@ -621,6 +627,8 @@ TRANSLATIONS = {
         "dlg_search": "Searching Device",
         "dlg_offer_auto_scan": 'The meter did not respond with the selected Modbus settings.\n\nStart automatic search? A full scan may take several minutes.',
         "dlg_searching": "Searching for device",
+        "meter_number_prompt": "Enter the 12-digit meter number shown on the display.",
+        "meter_number_write_warning": "Only one physical meter may be connected when changing its number. Confirm the connection.",
         "dlg_connected": "Meter connected:",
         "dlg_write_params_warning": "Changing connection parameters will disconnect the device. Continue?",
         "dlg_connected_msg": "Type: SKVT EE-977\n{}\nAddress: {}\nBaud: {}\nParity: {}",
@@ -891,6 +899,8 @@ TRANSLATIONS = {
             "系列为977，通道和电源代码有效，月份为01至12。"
         ),
         "info_autofill_busy": "正在填写电表信息…",
+        "btn_autofill_dlt": "从 DL/T 645 填写",
+        "lbl_dlt_registers": "DL/T 645 寄存器",
 
         # 序列号解析
         "lbl_serial_decoding": "序列号解析：",
@@ -912,6 +922,8 @@ TRANSLATIONS = {
         "dlg_search": "搜索设备",
         "dlg_offer_auto_scan": '电表未响应所选的 Modbus 参数。\n\n启动自动搜索吗？完整扫描可能需要几分钟。',
         "dlg_searching": "正在搜索设备",
+        "meter_number_prompt": "请输入显示屏上的 12 位表号。",
+        "meter_number_write_warning": "修改表号时只能连接一台电表，请确认。",
         "dlg_connected": "电表已连接：",
         "dlg_write_params_warning": "更改连接参数将断开设备连接。继续?",
         "dlg_connected_msg": "类型：SKVT EE-977\n{}\n地址: {}\n波特率: {}\n奇偶校验: {}",
@@ -1175,7 +1187,7 @@ def _create_power_supply_panel(parent, *, anchor="center"):
         if not can_write() or output_raw not in (0, 1):
             return
         enable = output_raw == 0
-        if enable and not messagebox.askyesno(
+        if enable and not _show_confirm_dialog(
             tr("menu_power_supply"),
             tr("power_supply_confirm_enable").format(port=port_combo.get()),
             parent=root,
@@ -1325,6 +1337,9 @@ def set_language(lang_code):
     notebook.tab(tab_archives, text=tr("tab_archives"))
     notebook.tab(tab_service_info, text=tr("tab_service_info"))
     service_info_heading.config(text=tr("tab_service_info"))
+    dlt_info_heading.config(text=tr("lbl_dlt_registers"))
+    dlt_serial_caption.config(text=tr("lbl_serial"))
+    dlt_serial_change_button.config(text=tr("btn_change"))
     for field, key in service_info_fields:
         service_info_captions[field].config(text=tr(key).rstrip(":：") + ":")
     tariff_title.configure(text=tr("lbl_current_tariff").rstrip(":："))
@@ -2250,7 +2265,7 @@ def _ask_verification_header(parent, info, nominals):
     year_match = re.match(r"([0-9]{4})(?![0-9])", release_date)
     serial_details = decode_meter_serial_number(serial_number)
     if serial_details is None or serial_details["channel_code"] != str(len(nominals)):
-        messagebox.showerror(
+        _show_modal_notice(
             "Данные протокола",
             "Проверьте серийный номер и выбранное количество каналов.",
             parent=parent,
@@ -2339,14 +2354,14 @@ def _ask_verification_header(parent, info, nominals):
         values = {key: entry.get().strip() for key, entry in entries.items()}
         for key, label, _ in fields:
             if not values[key]:
-                messagebox.showerror("Данные протокола", f"Заполните поле «{label}».", parent=window)
+                _show_modal_notice("Данные протокола", f"Заполните поле «{label}».", parent=window)
                 entries[key].focus_set()
                 return
 
         try:
             values["verification_date"] = date.fromisoformat(values["verification_date"])
         except ValueError:
-            messagebox.showerror(
+            _show_modal_notice(
                 "Данные протокола", "Введите дату в формате ГГГГ-ММ-ДД.", parent=window
             )
             entries["verification_date"].focus_set()
@@ -2354,7 +2369,7 @@ def _ask_verification_header(parent, info, nominals):
 
         year = values["production_year"]
         if not re.fullmatch(r"[0-9]{4}", year) or not 1 <= int(year) <= 9999:
-            messagebox.showerror(
+            _show_modal_notice(
                 "Данные протокола", "Введите год выпуска четырьмя цифрами.", parent=window
             )
             entries["production_year"].focus_set()
@@ -2362,7 +2377,7 @@ def _ask_verification_header(parent, info, nominals):
 
         accuracy = values["accuracy_class"].replace(".", ",")
         if accuracy not in ("0,5", "1"):
-            messagebox.showerror(
+            _show_modal_notice(
                 "Данные протокола", "Введите класс точности, например 0,5.", parent=window
             )
             accuracy_field.focus_set()
@@ -2421,6 +2436,7 @@ def _confirm_protocol_export(
     dialog.transient(parent)
     dialog.resizable(False, False)
 
+    parent = root if parent is None else parent
     confirmed = False
 
     def accept():
@@ -2495,11 +2511,11 @@ def _open_verification():
         if any(value <= 0 for value in constants):
             raise ValueError
     except (KeyError, TypeError, ValueError):
-        messagebox.showerror("Поверка", "Дождитесь чтения номиналов и импульсной постоянной.", parent=root)
+        _show_modal_notice("Поверка", "Дождитесь чтения номиналов и импульсной постоянной.", parent=root)
         return
 
     if len(set(constants)) != 1:
-        messagebox.showerror(
+        _show_modal_notice(
             "Поверка",
             "В шаблоне одна импульсная постоянная для обоих каналов, а у прибора они различаются.",
             parent=root,
@@ -2508,7 +2524,7 @@ def _open_verification():
 
     info = latest_verification_info
     if not info or not info.get("serial_number") or not info.get("sw_version"):
-        messagebox.showinfo(
+        _show_modal_notice(
             "Поверка",
             "Дождитесь чтения серийного номера и версии ПО счётчика.",
             parent=root,
@@ -2520,7 +2536,7 @@ def _open_verification():
     )
     template_path = Path(__file__).resolve().with_name(template_name)
     if not template_path.is_file():
-        messagebox.showerror(
+        _show_modal_notice(
             "Поверка", f"Не найден шаблон {template_name}.", parent=root
         )
         return
@@ -2884,7 +2900,7 @@ def _open_verification():
     def export():
         missing = next((key for key in steps if key not in saved), None)
         if missing is not None:
-            messagebox.showinfo("Поверка", f"Запишите все точки. Готово {len(saved)} из {len(steps)}.", parent=window)
+            _show_modal_notice("Поверка", f"Запишите все точки. Готово {len(saved)} из {len(steps)}.", parent=window)
             navigation.selection_set(missing)
             navigation.see(missing)
             select_point()
@@ -2892,7 +2908,7 @@ def _open_verification():
         drafts[selected] = voltage_text.get(), period_text.get(), captured
         dirty = next((key for key in steps if drafts.get(key) != saved_inputs[key]), None)
         if dirty is not None or active():
-            messagebox.showinfo("Поверка", "Запишите изменённые точки перед формированием протокола.", parent=window)
+            _show_modal_notice("Поверка", "Запишите изменённые точки перед формированием протокола.", parent=window)
             if dirty is not None and not active():
                 navigation.selection_set(dirty)
                 navigation.see(dirty)
@@ -2927,16 +2943,16 @@ def _open_verification():
                     )
                 os.replace(draft, destination)
         except PermissionError:
-            messagebox.showerror("Поверка", "Закройте протокол в Excel и повторите сохранение.", parent=window)
+            _show_modal_notice("Поверка", "Закройте протокол в Excel и повторите сохранение.", parent=window)
             return
         except Exception as error:
-            messagebox.showerror("Поверка", str(error), parent=window)
+            _show_modal_notice("Поверка", str(error), parent=window)
             return
         def open_report(dialog):
             try:
                 os.startfile(str(destination))
             except OSError as error:
-                messagebox.showerror("Поверка", str(error), parent=dialog)
+                _show_modal_notice("Поверка", str(error), parent=dialog)
                 return
             dialog.destroy()
             dispose_window()
@@ -3337,6 +3353,16 @@ def _show_emis_notice(title, message, *, parent=None, wait=False, action=None, s
         parent.wait_window(dialog)
 
 
+def _show_modal_notice(title, message, *, parent=None):
+    owner = root if parent is None else parent
+    previous_grab = owner.grab_current()
+    try:
+        _show_emis_notice(title, str(message), parent=owner, wait=True)
+    finally:
+        if previous_grab is not None and previous_grab.winfo_exists():
+            previous_grab.grab_set()
+
+
 def _choose_meter_type(reason):
     """Предлагает ручной выбор, когда определение по регистрам не удалось."""
     selected = None
@@ -3453,16 +3479,16 @@ def connect_scan(*, automatic=False):
 
     port = port_var.get().strip()
     if not port or port == tr("status_no_ports"):
-        messagebox.showerror(tr("dlg_error"), tr("dlg_no_port"))
+        _show_modal_notice(tr("dlg_error"), tr("dlg_no_port"))
         return
 
     if power_supply_pending_port and port.upper() == power_supply_pending_port.upper():
-        messagebox.showwarning(tr("dlg_warning"), tr("power_supply_busy").format(port=port))
+        _show_modal_notice(tr("dlg_warning"), tr("power_supply_busy").format(port=port))
         return
 
     address = addr_var.get()
     if not _valid_modbus_address(address):
-        messagebox.showerror(tr("dlg_input_error"), tr("invalid_modbus_address").format(maximum=max_modbus_address(device_type)))
+        _show_modal_notice(tr("dlg_input_error"), tr("invalid_modbus_address").format(maximum=max_modbus_address(device_type)))
         return
     preferred_slave = int(address)
     preferred_baud = int(speed_var.get())
@@ -3618,7 +3644,7 @@ def connect_scan(*, automatic=False):
 def disconnect_device(show_message=False):
     global conn, connect_btn, disconnect_btn, status_canvas, status_indicator, was_ever_connected, is_device_ready, device_type
     if not stop_time_reader():
-        messagebox.showwarning(
+        _show_modal_notice(
             tr("dlg_warning"),
             tr("dlg_poll_stop_pending"),
         )
@@ -3687,7 +3713,7 @@ def write_settings():
         return
 
     if not conn:
-        messagebox.showwarning(
+        _show_modal_notice(
             tr("dlg_warning"),
             tr("dlg_connect_first"),
         )
@@ -3869,7 +3895,7 @@ def _write_time_to_device(year=None, month=None, day=None, hour=None, minute=Non
         Y, M, D, H, m, S
     )
     if not success:
-        messagebox.showerror(tr("dlg_time_write_error"), msg, parent=parent_win)
+        _show_modal_notice(tr("dlg_time_write_error"), msg, parent=parent_win)
         return False, msg
 
     _show_emis_notice(tr("dlg_write_success"), tr("dlg_time_written"), parent=parent_win, wait=True)
@@ -3884,7 +3910,7 @@ def open_time_settings():
         _show_emis_notice(tr("dlg_warning"), tr("dlg_no_connection"), wait=True)
         return
     if not is_device_ready:
-        messagebox.showwarning(tr("dlg_warning"), tr("dlg_time_writing").split('\n')[0] + "...")
+        _show_modal_notice(tr("dlg_warning"), tr("dlg_time_writing").split('\n')[0] + "...")
         return
 
     win = tk.Toplevel(root)
@@ -4017,9 +4043,9 @@ def open_time_settings():
 
             if not success:
                 if "Неверный дескриптор" in msg or "Bad file descriptor" in msg:
-                    messagebox.showerror(tr("dlg_write_error"), tr("dlg_port_unavailable_msg").format(conn["port"]), parent=win)
+                    _show_modal_notice(tr("dlg_write_error"), tr("dlg_port_unavailable_msg").format(conn["port"]), parent=win)
                 else:
-                    messagebox.showerror(tr("dlg_write_error"), msg, parent=win)
+                    _show_modal_notice(tr("dlg_write_error"), msg, parent=win)
             else:
                 new_time_str = f"{Y:04}-{M:02}-{D:02} {H:02}:{m:02}:{S:02}"
                 _show_meter_time(new_time_str)
@@ -4036,7 +4062,7 @@ def open_time_settings():
             if win.winfo_exists():
                 win.config(cursor="")
             root.update_idletasks()
-            messagebox.showerror(tr("dlg_input_error"), f"{tr('dlg_write_failed')}:\n{e}", parent=win)
+            _show_modal_notice(tr("dlg_input_error"), f"{tr('dlg_write_failed')}:\n{e}", parent=win)
         finally:
             if wait_win and wait_win.winfo_exists(): wait_win.destroy()
             root.attributes('-disabled', False)
@@ -4063,7 +4089,7 @@ def sync_pc_time():
         _show_emis_notice(tr("dlg_warning"), tr("dlg_no_connection"), wait=True)
         return
     if not is_device_ready:
-        messagebox.showwarning(tr("dlg_warning"), tr("dlg_time_writing").split('\n')[0])  # Используем существующий ключ
+        _show_modal_notice(tr("dlg_warning"), tr("dlg_time_writing").split('\n')[0])  # Используем существующий ключ
         return
 
     stop_time_reader()
@@ -4079,10 +4105,10 @@ def sync_pc_time():
         if not success:
             # Проверяем на ошибку дескриптора
             if "Неверный дескриптор" in result or "Bad file descriptor" in result:
-                messagebox.showerror(tr("dlg_write_error"),
+                _show_modal_notice(tr("dlg_write_error"),
                     tr("dlg_port_unavailable_msg").format(conn["port"]))
             else:
-                messagebox.showerror(tr("dlg_sync_error"), result)
+                _show_modal_notice(tr("dlg_sync_error"), result)
             return
 
         weekday_name = _show_meter_time(result)
@@ -4093,7 +4119,7 @@ def sync_pc_time():
         start_time_reader()
 
     except Exception as e:
-        messagebox.showerror(tr("dlg_input_error"), f"{tr('dlg_write_failed')}:\n{e}")
+        _show_modal_notice(tr("dlg_input_error"), f"{tr('dlg_write_failed')}:\n{e}")
     finally:
         root.config(cursor="")
 
@@ -4108,7 +4134,7 @@ def clear_energy_values():
     if pwd_res is None:
         return  # Пользователь закрыл окно или нажал "Отмена" — тихо выходим
     if not pwd_res:
-        messagebox.showerror(tr("dlg_error"), tr("dlg_wrong_password"))
+        _show_modal_notice(tr("dlg_error"), tr("dlg_wrong_password"))
         return
 
     operation_in_progress = True
@@ -4131,7 +4157,7 @@ def clear_energy_values():
             local_conn["port"], local_conn["slave"], local_conn["baud"], local_conn["parity"]
         )
         if not success:
-            messagebox.showerror(tr("dlg_clear_error"), msg)
+            _show_modal_notice(tr("dlg_clear_error"), msg)
             return
 
         _show_emis_notice(tr("dlg_write_success"), tr("dlg_clear_success"), wait=True)
@@ -4141,7 +4167,7 @@ def clear_energy_values():
         root.after(0, _check_settings_queue)
 
     except Exception as e:
-        messagebox.showerror(tr("dlg_input_error"), str(e))
+        _show_modal_notice(tr("dlg_input_error"), str(e))
     finally:
         operation_in_progress = False
         root.config(cursor="")
@@ -4535,7 +4561,7 @@ def check_for_updates(show_messages=True):
                     else "msg_update_invalid_data"
                 )
 
-                messagebox.showerror(
+                _show_modal_notice(
                     tr("dlg_update_check"),
                     tr(message_key),
                 )
@@ -4552,7 +4578,7 @@ def check_for_updates(show_messages=True):
             )
         except ValueError:
             if show_messages:
-                messagebox.showerror(
+                _show_modal_notice(
                     tr("dlg_update_check"),
                     tr("msg_update_invalid_data"),
                 )
@@ -4567,7 +4593,7 @@ def check_for_updates(show_messages=True):
             return
 
         if show_messages:
-            messagebox.showinfo(
+            _show_modal_notice(
                 tr("dlg_update_check"),
                 tr("msg_update_current").format(
                     current_version=APP_VERSION,
@@ -5145,6 +5171,10 @@ def _set_app_title(info=None):
 def _show_service_info(info):
     for field, label in service_info_values.items():
         label.config(text=info.get(field) or "—")
+    dlt_serial_value.config(text=info.get("dlt_serial_number") or "—")
+    dlt_serial_change_button.config(
+        state="normal" if conn and not _virtual_connection() else "disabled"
+    )
 
 
 def _update_meter_status_details(info):
@@ -5265,7 +5295,7 @@ def _show_numeric_input_dialog(title, prompt, current_value, write_func=None):
         try:
             new_value = float(value_var.get().replace(',', '.'))
             if not conn:
-                messagebox.showerror(tr("dlg_input_error"), tr("dlg_no_connection"), parent=dialog)
+                _show_modal_notice(tr("dlg_input_error"), tr("dlg_no_connection"), parent=dialog)
                 return
 
             if write_func:
@@ -5273,12 +5303,12 @@ def _show_numeric_input_dialog(title, prompt, current_value, write_func=None):
                 if success:
                     _show_emis_notice(tr("dlg_write_success"), tr("dlg_value_written"), parent=dialog, wait=True)
                 else:
-                    messagebox.showerror(tr("dlg_write_error"), msg, parent=dialog)
+                    _show_modal_notice(tr("dlg_write_error"), msg, parent=dialog)
             settings_dialog_open = False
             dialog.destroy()
             start_time_reader()
         except Exception as e:
-            messagebox.showerror(tr("dlg_input_error"), str(e), parent=dialog)
+            _show_modal_notice(tr("dlg_input_error"), str(e), parent=dialog)
 
     def on_cancel():
         global settings_dialog_open
@@ -5299,13 +5329,14 @@ def _show_numeric_input_dialog(title, prompt, current_value, write_func=None):
     dialog.geometry(f"+{x}+{y}")
 
 
-def _show_confirm_dialog(title, message):
+def _show_confirm_dialog(title, message, *, parent=None):
     """Показывает подтверждение в стиле ЭМИС."""
+    parent = root if parent is None else parent
     confirmed = False
-    win = tk.Toplevel(root, background=emis_background)
+    win = tk.Toplevel(parent, background=emis_background)
     win.withdraw()
     win.title(title)
-    win.transient(root)
+    win.transient(parent)
     win.resizable(False, False)
 
     card = ttk.Frame(win, style="Emis.Card.TFrame", padding=(18, 14))
@@ -5326,15 +5357,26 @@ def _show_confirm_dialog(title, message):
     win.bind("<Escape>", lambda _event: win.destroy())
 
     win.update_idletasks()
-    x = root.winfo_rootx() + (root.winfo_width() - win.winfo_reqwidth()) // 2
-    y = root.winfo_rooty() + (root.winfo_height() - win.winfo_reqheight()) // 2
+    x = parent.winfo_rootx() + (parent.winfo_width() - win.winfo_reqwidth()) // 2
+    y = parent.winfo_rooty() + (parent.winfo_height() - win.winfo_reqheight()) // 2
     win.geometry(f"{x:+d}{y:+d}")
     win.deiconify()
     win.wait_visibility()
     win.grab_set()
     cancel.focus_set()
-    root.wait_window(win)
+    parent.wait_window(win)
     return confirmed
+
+
+def _set_dialog_wait_cursor(dialog, waiting):
+    """Shows the Windows wait cursor over the entire write dialog."""
+    if waiting:
+        dialog.tk.call("tk", "busy", "hold", dialog._w, "-cursor", "watch")
+        dialog.update_idletasks()
+        dialog.update()
+    else:
+        dialog.tk.call("tk", "busy", "forget", dialog._w)
+        dialog.update_idletasks()
 
 
 def _on_change_max_current_a():
@@ -5373,7 +5415,7 @@ def _on_change_max_current_a():
     def on_ok():
         raw_value = value_var.get().strip()
         if not raw_value or any(char not in "0123456789" for char in raw_value):
-            messagebox.showerror(
+            _show_modal_notice(
                 tr("dlg_input_error"), tr("dlg_invalid_number"), parent=dialog
             )
             entry.focus_set()
@@ -5381,17 +5423,21 @@ def _on_change_max_current_a():
 
         try:
             new_value = int(raw_value)
+            _set_dialog_wait_cursor(dialog, True)
             _stop_measurement()
             success, msg = write_max_current(conn["port"], conn["slave"], conn["baud"], conn["parity"], 'a', new_value)
             if success:
                 _, new_settings = read_device_settings_params(conn["port"], conn["slave"], conn["baud"], conn["parity"], device_type)
                 settings_update_queue.put(new_settings)
                 root.after(0, _check_settings_queue)
+                _set_dialog_wait_cursor(dialog, False)
                 _show_emis_notice(tr("dlg_write_success"), tr("dlg_value_written"), parent=dialog, wait=True)
             else:
-                messagebox.showerror(tr("dlg_write_error"), msg, parent=dialog)
+                _set_dialog_wait_cursor(dialog, False)
+                _show_modal_notice(tr("dlg_write_error"), msg, parent=dialog)
         except Exception as e:
-            messagebox.showerror(tr("dlg_input_error"), str(e), parent=dialog)
+            _set_dialog_wait_cursor(dialog, False)
+            _show_modal_notice(tr("dlg_input_error"), str(e), parent=dialog)
         finally:
             cleanup_and_close()
 
@@ -5449,7 +5495,7 @@ def _on_change_max_current_b():
     def on_ok():
         raw_value = value_var.get().strip()
         if not raw_value or any(char not in "0123456789" for char in raw_value):
-            messagebox.showerror(
+            _show_modal_notice(
                 tr("dlg_input_error"), tr("dlg_invalid_number"), parent=dialog
             )
             entry.focus_set()
@@ -5457,17 +5503,21 @@ def _on_change_max_current_b():
 
         try:
             new_value = int(raw_value)
+            _set_dialog_wait_cursor(dialog, True)
             _stop_measurement()
             success, msg = write_max_current(conn["port"], conn["slave"], conn["baud"], conn["parity"], 'b', new_value)
             if success:
                 _, new_settings = read_device_settings_params(conn["port"], conn["slave"], conn["baud"], conn["parity"], device_type)
                 settings_update_queue.put(new_settings)
                 root.after(0, _check_settings_queue)
+                _set_dialog_wait_cursor(dialog, False)
                 _show_emis_notice(tr("dlg_write_success"), tr("dlg_value_written"), parent=dialog, wait=True)
             else:
-                messagebox.showerror(tr("dlg_write_error"), msg, parent=dialog)
+                _set_dialog_wait_cursor(dialog, False)
+                _show_modal_notice(tr("dlg_write_error"), msg, parent=dialog)
         except Exception as e:
-            messagebox.showerror(tr("dlg_input_error"), str(e), parent=dialog)
+            _set_dialog_wait_cursor(dialog, False)
+            _show_modal_notice(tr("dlg_input_error"), str(e), parent=dialog)
         finally:
             cleanup_and_close()
 
@@ -5542,17 +5592,21 @@ def _on_change_sens_voltage():
     def on_ok():
         try:
             new_value = float(value_var.get().replace(',', '.'))
+            _set_dialog_wait_cursor(dialog, True)
             _stop_measurement()
             success, msg = write_sensitivity_voltage(conn["port"], conn["slave"], conn["baud"], conn["parity"], new_value)
             if success:
                 _, new_settings = read_device_settings_params(conn["port"], conn["slave"], conn["baud"], conn["parity"], device_type)
                 settings_update_queue.put(new_settings)
                 root.after(0, _check_settings_queue)
+                _set_dialog_wait_cursor(dialog, False)
                 _show_emis_notice(tr("dlg_write_success"), tr("dlg_value_written"), parent=dialog, wait=True)
             else:
-                messagebox.showerror(tr("dlg_write_error"), msg, parent=dialog)
+                _set_dialog_wait_cursor(dialog, False)
+                _show_modal_notice(tr("dlg_write_error"), msg, parent=dialog)
         except Exception as e:
-            messagebox.showerror(tr("dlg_input_error"), str(e), parent=dialog)
+            _set_dialog_wait_cursor(dialog, False)
+            _show_modal_notice(tr("dlg_input_error"), str(e), parent=dialog)
         finally:
             cleanup_and_close()
 
@@ -5627,17 +5681,21 @@ def _on_change_sens_current():
     def on_ok():
         try:
             new_value = float(value_var.get().replace(',', '.'))
+            _set_dialog_wait_cursor(dialog, True)
             _stop_measurement()
             success, msg = write_sensitivity_current(conn["port"], conn["slave"], conn["baud"], conn["parity"], new_value)
             if success:
                 _, new_settings = read_device_settings_params(conn["port"], conn["slave"], conn["baud"], conn["parity"], device_type)
                 settings_update_queue.put(new_settings)
                 root.after(0, _check_settings_queue)
+                _set_dialog_wait_cursor(dialog, False)
                 _show_emis_notice(tr("dlg_write_success"), tr("dlg_value_written"), parent=dialog, wait=True)
             else:
-                messagebox.showerror(tr("dlg_write_error"), msg, parent=dialog)
+                _set_dialog_wait_cursor(dialog, False)
+                _show_modal_notice(tr("dlg_write_error"), msg, parent=dialog)
         except Exception as e:
-            messagebox.showerror(tr("dlg_input_error"), str(e), parent=dialog)
+            _set_dialog_wait_cursor(dialog, False)
+            _show_modal_notice(tr("dlg_input_error"), str(e), parent=dialog)
         finally:
             cleanup_and_close()
 
@@ -5678,7 +5736,7 @@ def _on_change_device_info(field, label_key, value_label):
 
     prompt_key = (
         "info_serial_prompt"
-        if field == "serial_number"
+        if field in ("serial_number", "dlt_serial_number")
         else "info_ascii_prompt"
     )
 
@@ -5691,6 +5749,28 @@ def _on_change_device_info(field, label_key, value_label):
 
     entry = ttk.Entry(win, width=38, font=("Consolas", 11))
     entry.pack(padx=20, pady=5)
+
+    if win.tk.call("tk", "windowingsystem") == "win32":
+        def handle_clipboard_shortcut(event):
+            action = {
+                0x43: "<<Copy>>", 0x56: "<<Paste>>", 0x58: "<<Cut>>",
+            }.get(event.keycode)
+            if action in ("<<Copy>>", "<<Cut>>"):
+                if entry.selection_present():
+                    selected = entry.get()[entry.index("sel.first"):entry.index("sel.last")]
+                    entry.clipboard_clear()
+                    entry.clipboard_append(selected)
+                    if action == "<<Cut>>":
+                        entry.delete("sel.first", "sel.last")
+                return "break"
+            if action:
+                event.widget.event_generate(action)
+                return "break"
+            if event.keycode == 0x41:
+                event.widget.selection_range(0, "end")
+                return "break"
+
+        entry.bind("<Control-KeyPress>", handle_clipboard_shortcut)
 
     current_value = value_label.cget("text")
     if current_value != tr("status_disconnected"):
@@ -5711,13 +5791,17 @@ def _on_change_device_info(field, label_key, value_label):
             widget.configure(state=state)
 
     def show_error(message):
+        set_wait_cursor(False)
         set_busy(False)
-        messagebox.showerror(
+        _show_modal_notice(
             tr("dlg_input_error"),
             message,
             parent=win,
         )
         entry.focus_set()
+
+    def set_wait_cursor(waiting):
+        _set_dialog_wait_cursor(win, waiting)
 
     def on_apply():
         if operation_in_progress:
@@ -5725,7 +5809,7 @@ def _on_change_device_info(field, label_key, value_label):
 
         value = entry.get().strip()
 
-        if field == "serial_number":
+        if field in ("serial_number", "dlt_serial_number"):
             valid, result = validate_meter_serial_number(value)
             if not valid:
                 show_error(tr("info_serial_prompt"))
@@ -5741,15 +5825,24 @@ def _on_change_device_info(field, label_key, value_label):
                 show_error(tr("info_ascii_prompt"))
                 return
 
+        if field == "dlt_serial_number" and not _virtual_connection():
+            if not _show_confirm_dialog(tr("dlg_warning"), tr("meter_number_write_warning")):
+                return
         set_busy(True)
+        set_wait_cursor(True)
+
+        def finish_success():
+            set_wait_cursor(False)
+            close_dialog()
 
         started = _write_device_info_async(
             field,
             value,
-            on_success=close_dialog,
+            on_success=finish_success,
             on_error=show_error,
         )
         if not started:
+            set_wait_cursor(False)
             set_busy(False)
 
     buttons = tk.Frame(win)
@@ -5821,16 +5914,21 @@ def _show_device_info_autofill_dialog():
 
     def set_busy(busy):
         state = "disabled" if busy else "normal"
-        for widget in (entry, apply_button, cancel_button):
+        for widget in (entry, apply_button, dlt_button, cancel_button):
             widget.configure(state=state)
 
         status_label.configure(
             text=tr("info_autofill_busy") if busy else ""
         )
+        _set_dialog_wait_cursor(win, busy)
+
+    def finish_success():
+        set_busy(False)
+        close_dialog()
 
     def show_error(message, title_key="dlg_write_error"):
         set_busy(False)
-        messagebox.showerror(tr(title_key), message, parent=win)
+        _show_modal_notice(tr(title_key), message, parent=win)
         entry.focus_set()
         entry.selection_range(0, tk.END)
 
@@ -5853,7 +5951,20 @@ def _show_device_info_autofill_dialog():
         started = _autofill_device_info_async(
             result,
             scanned_at,
-            on_success=close_dialog,
+            on_success=finish_success,
+            on_error=show_error,
+        )
+        if not started:
+            set_busy(False)
+
+    def on_dlt_apply():
+        if operation_in_progress:
+            return
+        set_busy(True)
+        started = _autofill_device_info_async(
+            None,
+            datetime.datetime.now(),
+            on_success=finish_success,
             on_error=show_error,
         )
         if not started:
@@ -5876,6 +5987,12 @@ def _show_device_info_autofill_dialog():
         style="Emis.Primary.TButton",
     )
     apply_button.pack(side="left", padx=5)
+
+    dlt_button = ttk.Button(
+        win, text=tr("btn_autofill_dlt"), command=on_dlt_apply,
+        style="Emis.Primary.TButton",
+    )
+    dlt_button.pack(pady=(0, 15))
 
     win.protocol("WM_DELETE_WINDOW", close_dialog)
     win.bind("<Return>", lambda event: on_apply())
@@ -5979,7 +6096,7 @@ def _write_device_info_async(field, value, on_success, on_error):
     selected_type = device_type
     operation_in_progress = True
 
-    def finish(success, message, info, stopped):
+    def finish(success, message, info, service, stopped):
         """Возвращает результат в основной поток интерфейса."""
         global operation_in_progress
 
@@ -5988,6 +6105,8 @@ def _write_device_info_async(field, value, on_success, on_error):
         if conn == connection and device_type == selected_type:
             if info is not None:
                 info_update_queue.put(info)
+            if service is not None:
+                _show_service_info(service)
             if stopped:
                 start_time_reader()
 
@@ -6001,6 +6120,7 @@ def _write_device_info_async(field, value, on_success, on_error):
         success = False
         message = ""
         info = None
+        service = None
 
         try:
             stopped = stop_time_reader()
@@ -6023,6 +6143,11 @@ def _write_device_info_async(field, value, on_success, on_error):
             )
 
             if success:
+                if field == "dlt_serial_number":
+                    service = read_device_service_info(
+                        connection["port"], connection["slave"],
+                        connection["baud"], connection["parity"],
+                    )
                 read_ok, read_result = read_device_info(
                     connection["port"],
                     connection["slave"],
@@ -6044,7 +6169,7 @@ def _write_device_info_async(field, value, on_success, on_error):
             message = str(error)
 
         finally:
-            root.after(0, finish, success, message, info, stopped)
+            root.after(0, finish, success, message, info, service, stopped)
 
     threading.Thread(target=worker, daemon=True).start()
     return True
@@ -6100,7 +6225,7 @@ def _on_change_pulse_constant(channel):
                 start_time_reader()
 
         if not success:
-            messagebox.showerror(tr("dlg_write_error"), message)
+            _show_modal_notice(tr("dlg_write_error"), message)
 
     def worker():
         """Останавливает опрос, записывает и перечитывает настройки."""
@@ -6211,10 +6336,10 @@ def _on_change_decimal_places(event=None):
             settings_update_queue.put(new_settings)
             root.after(0, _check_settings_queue)
         else:
-            messagebox.showerror(tr("dlg_write_error"), msg)
+            _show_modal_notice(tr("dlg_write_error"), msg)
             settings_decimal_combo.set(previous_selection) # Сброс при ошибке
     except Exception as e:
-        messagebox.showerror(tr("dlg_input_error"), str(e))
+        _show_modal_notice(tr("dlg_input_error"), str(e))
         settings_decimal_combo.set(previous_selection)
     finally:
         settings_dialog_open = False
@@ -6253,7 +6378,7 @@ def show_tariff_schedule_dialog():
         settings_dialog_open = False
         start_time_reader()
 
-        messagebox.showerror(
+        _show_modal_notice(
             tr("dlg_write_error"),
             result,
         )
@@ -6545,7 +6670,7 @@ def show_tariff_schedule_dialog():
             root.config(cursor="")
 
         if not success:
-            messagebox.showerror(
+            _show_modal_notice(
                 tr("dlg_write_error"),
                 result,
                 parent=dialog,
@@ -6851,8 +6976,10 @@ notebook.add(tab_archives, text=tr("tab_archives"))
 
 tab_service_info = tk.Frame(notebook, background=emis_background)
 notebook.add(tab_service_info, text=tr("tab_service_info"))
-service_info_card = ttk.Frame(tab_service_info, padding=(22, 16), style="Emis.Card.TFrame")
-service_info_card.pack(pady=20)
+service_info_cards = tk.Frame(tab_service_info, background=emis_background)
+service_info_cards.pack(pady=20)
+service_info_card = ttk.Frame(service_info_cards, padding=(22, 16), style="Emis.Card.TFrame")
+service_info_card.grid(row=0, column=0, sticky="n", padx=(0, 10))
 service_info_heading = ttk.Label(service_info_card, text=tr("tab_service_info"), style="Emis.Heading.TLabel")
 service_info_heading.grid(row=0, column=0, columnspan=2, pady=(0, 8))
 service_info_captions = {}
@@ -6871,6 +6998,21 @@ for row, (field, key) in enumerate(service_info_fields, start=1):
     value.grid(row=row, column=1, sticky="w", pady=4)
     service_info_captions[field] = caption
     service_info_values[field] = value
+
+dlt_info_card = ttk.Frame(service_info_cards, padding=(22, 16), style="Emis.Card.TFrame")
+dlt_info_card.grid(row=0, column=1, sticky="n")
+dlt_info_heading = ttk.Label(dlt_info_card, text=tr("lbl_dlt_registers"), style="Emis.Heading.TLabel")
+dlt_info_heading.grid(row=0, column=0, columnspan=3, pady=(0, 8))
+dlt_serial_caption = ttk.Label(dlt_info_card, text=tr("lbl_serial"), foreground="#53645F")
+dlt_serial_caption.grid(row=1, column=0, sticky="e", padx=(0, 8), pady=4)
+dlt_serial_value = ttk.Label(dlt_info_card, text="—", font=("Consolas", 11), foreground=emis_text)
+dlt_serial_value.grid(row=1, column=1, sticky="w", padx=(0, 12), pady=4)
+dlt_serial_change_button = ttk.Button(
+    dlt_info_card, text=tr("btn_change"),
+    command=lambda: _on_change_device_info("dlt_serial_number", "lbl_serial", dlt_serial_value),
+    state="disabled",
+)
+dlt_serial_change_button.grid(row=1, column=2, pady=4)
 
 tariff_cards = tk.Frame(tab_tariff, background=emis_background)
 tariff_cards.pack(padx=12, pady=(20, 12))
@@ -7177,7 +7319,7 @@ def on_closing():
     if writing_in_progress:
         return
     if power_supply_pending_port:
-        messagebox.showwarning(
+        _show_modal_notice(
             tr("dlg_warning"),
             tr("power_supply_busy").format(port=power_supply_pending_port),
         )

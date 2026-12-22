@@ -14,6 +14,7 @@
 # =============================================================================
 
 import minimalmodbus
+import dlt645
 import serial
 import time
 from threading import Lock, local
@@ -938,7 +939,7 @@ def _read_device_info_string(dev, address, register_count=DEVICE_INFO_REGISTER_C
 
 
 def read_device_service_info(port, slave, baud, parity):
-    """Читает служебную версию ПО и дату компиляции отдельно от основного опроса."""
+    """Читает служебные поля Modbus и отдельный номер DL/T 645."""
     values = {}
     try:
         dev = make_instrument(port, slave, baud, PARITY_MAP[parity])
@@ -954,11 +955,66 @@ def read_device_service_info(port, slave, baud, parity):
                     values[field] = _read_device_info_string(dev, address, count)
                 except (OSError, minimalmodbus.ModbusException):
                     continue
+            if not isinstance(port, VirtualMeter):
+                values["dlt_serial_number"] = _read_meter_number(dev, port)
         finally:
             dev.serial.close()
     except (OSError, minimalmodbus.ModbusException):
         pass
     return values
+
+
+_selected_meter_numbers = {}
+
+
+def select_meter_number(port, slave, baud, parity, number=None):
+    """Select and verify the independent DL/T 645 meter number."""
+    key = str(port).upper()
+    _selected_meter_numbers[key] = None
+    dev = None
+    try:
+        dev = make_instrument(port, slave, baud, PARITY_MAP[parity])
+        if number is None:
+            number = dlt645.read_address(dev)
+        verified = dlt645.verify_address(dev, number)
+        _selected_meter_numbers[key] = verified
+        return True, verified
+    except Exception as error:
+        return False, str(error)
+    finally:
+        if dev is not None:
+            dev.serial.close()
+
+
+def _read_meter_number(dev, port):
+    key = str(port).upper()
+    try:
+        if not _selected_meter_numbers.get(key):
+            _selected_meter_numbers[key] = dlt645.read_address(dev)
+        number = _selected_meter_numbers[key]
+        return dlt645.verify_address(dev, number) if number else ""
+    except (OSError, ValueError, minimalmodbus.ModbusException):
+        return ""
+
+
+def _write_meter_number(port, slave, baud, parity, number):
+    if isinstance(port, VirtualMeter):
+        return False, "Изменение номера DL/T недоступно для виртуального счётчика."
+    key = str(port).upper()
+    dev = None
+    try:
+        dev = make_instrument(port, slave, baud, PARITY_MAP[parity])
+        old = _selected_meter_numbers.get(key)
+        if not old:
+            return False, "Meter number has not been verified"
+        dlt645.write_point_to_point_address(dev, old, number)
+        _selected_meter_numbers[key] = number
+        return True, "OK"
+    except Exception as error:
+        return False, str(error)
+    finally:
+        if dev is not None:
+            dev.serial.close()
 
 
 def read_device_info(port, slave, baud, parity):
@@ -987,6 +1043,12 @@ def read_device_info(port, slave, baud, parity):
 
 
 def write_device_info_field(port, slave, baud, parity, field, value):
+    if field == "dlt_serial_number":
+        return _write_meter_number(port, slave, baud, parity, value)
+    return _write_legacy_info_field(port, slave, baud, parity, field, value)
+
+
+def _write_legacy_info_field(port, slave, baud, parity, field, value):
     """Записывает информационное поле и проверяет результат."""
     if field not in DEVICE_INFO_REGISTERS:
         return False, "Неизвестное информационное поле."
@@ -1062,6 +1124,14 @@ def autofill_device_info(
     port, slave, baud, parity, serial_number, scanned_at=None
 ):
     """Синхронизирует часы и заполняет информацию по номеру прибора."""
+    if serial_number is None:
+        if isinstance(port, VirtualMeter):
+            return False, "Чтение номера DL/T недоступно для виртуального счётчика."
+        selected = _selected_meter_numbers.get(str(port).upper())
+        success, result = select_meter_number(port, slave, baud, parity, selected)
+        if not success:
+            return False, "Не удалось прочитать номер DL/T: " + str(result)
+        serial_number = result
     valid, result = validate_scanned_serial_number(serial_number)
     if not valid:
         return False, result
