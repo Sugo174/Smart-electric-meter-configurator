@@ -43,6 +43,7 @@ from constants import (
     PULSE_CONSTANT_VALUES,
     DEVICE_INFO_REGISTER_COUNT,
     ENERGY_DECIMAL_PLACES,
+    DLT_CONTRACT_DAY_MAX,
 )
 
 from meter_export import encrypt_snapshot
@@ -82,7 +83,11 @@ from device import (
     read_tariff_schedule,
     write_tariff_schedule,
     read_device_info,
+    read_device_monthly_archive,
+    read_device_contract_dates,
+    change_device_contract_date,
     read_device_service_info,
+    schedule_device_first_tariff_page,
     read_device_export,
     write_device_info_field,
     validate_meter_serial_number,
@@ -152,7 +157,7 @@ TRANSLATIONS = {
         "tab_settings": "Настройки прибора",
         "tab_tariff": "Тарифное расписание",
         "tab_archives": "Архивы",
-        "tab_service_info": "Сервисное инфо",
+        "tab_service_info": "Сервис",
         "lbl_technical_model": "Тех. модель\nсчётчика",
         "lbl_technical_protocol": "Тех. версия\nпротокола",
         "lbl_device_tag": "Тег прибора",
@@ -262,6 +267,8 @@ TRANSLATIONS = {
         "btn_export_settings_file": "Экспорт в файл",
         "lbl_clear_energy": "Очистка показаний электроэнергии",
         "btn_clear_energy": "Очистить",
+        "msg_contract_date_change_warning": "Накопленная энергия и существующие архивы сохраняются. Новые архивы будут формироваться по новой расчётной дате. Даты старых записей могут отображаться некорректно: счётчик не хранит временные метки архивных снимков.\n\nИзменить расчётную дату?",
+        "msg_contract_date_saved": "Расчётная дата изменена. Накопленная энергия и существующие архивы сохранены.",
         "msg_export_type_required": "Выгрузка доступна после автоматического определения типа счётчика.",
         "msg_export_retry": "Опрос ещё завершается. Повторите сохранение.",
 
@@ -310,6 +317,24 @@ TRANSLATIONS = {
         "info_autofill_busy": "Заполнение данных прибора…",
         "btn_autofill_dlt": "Записать из DL/T 645",
         "lbl_dlt_registers": "Регистры DL/T 645",
+        "lbl_dlt_meter_serial": "Серийный номер\nсчётчика:",
+        "lbl_dlt_channel_a_serial": "Серийный номер\nканала А:",
+        "lbl_dlt_channel_b_serial": "Серийный номер\nканала Б:",
+        "lbl_dlt_active_page": "Активная страница\nтарифного расписания:",
+        "btn_dlt_page_one": "Переключить на страницу 1",
+        "dlt_switch_not_set": "не задано",
+        "dlt_page_confirm_title": "Переключение на страницу 1",
+        "dlt_page_scheduled": "Запланированный переход: {time}.",
+        "dlt_page_confirm": "Переключение страницы изменяет тарифный учёт. Процесс переключения занимает несколько минут. Продолжить?",
+        "dlt_page_preparing": "Подготовка переключения…",
+        "dlt_page_wait_title": "Переключение тарифной страницы",
+        "dlt_page_waiting": "Ожидание переключения в {time}",
+        "dlt_page_success": "Страница 1 включена.",
+        "dlt_page_timeout": "Время перехода прошло, но счётчик всё ещё сообщает о странице 2.",
+        "dlt_page_changed": "Параметры перехода изменились. Прочитайте их заново и повторите действие.",
+        "dlt_page_already_one": "Первая страница уже активна. Перечитайте состояние счётчика.",
+        "dlt_page_write_failed": "Счётчик не подтвердил запись времени перехода.",
+        "dlt_page_readback_failed": "Записанное время перехода не совпало при проверке.",
 
         # Расшифровка серийного номера
         "lbl_serial_decoding": "Расшифровка серийного номера:",
@@ -453,7 +478,7 @@ TRANSLATIONS = {
         "tab_settings": "Device Settings",
         "tab_tariff": "Tariff Schedule",
         "tab_archives": "Archives",
-        "tab_service_info": "Service info",
+        "tab_service_info": "Service",
         "lbl_technical_model": "Technical\nmeter model",
         "lbl_technical_protocol": "Technical\nprotocol version",
         "lbl_device_tag": "Device tag",
@@ -562,6 +587,8 @@ TRANSLATIONS = {
         "btn_export_settings_file": "Export to file",
         "lbl_clear_energy": "Clear energy readings",
         "btn_clear_energy": "Clear",
+        "msg_contract_date_change_warning": "Accumulated energy and existing archives will be preserved. New archives will use the new contract date. Dates of older records may be displayed incorrectly because the meter does not store timestamps for archive snapshots.\n\nChange the contract date?",
+        "msg_contract_date_saved": "Contract date changed. Accumulated energy and existing archives were preserved.",
         "msg_export_type_required": "Export is available after automatic meter type detection.",
         "msg_export_retry": "Polling is still stopping. Try saving again.",
 
@@ -610,6 +637,24 @@ TRANSLATIONS = {
         "info_autofill_busy": "Filling in meter information…",
         "btn_autofill_dlt": "Fill from DL/T 645",
         "lbl_dlt_registers": "DL/T 645 registers",
+        "lbl_dlt_meter_serial": "Meter serial\nnumber:",
+        "lbl_dlt_channel_a_serial": "Channel A serial\nnumber:",
+        "lbl_dlt_channel_b_serial": "Channel B serial\nnumber:",
+        "lbl_dlt_active_page": "Active tariff\nschedule page:",
+        "btn_dlt_page_one": "Switch to page 1",
+        "dlt_switch_not_set": "not set",
+        "dlt_page_confirm_title": "Switch to page 1",
+        "dlt_page_scheduled": "Scheduled switch: {time}.",
+        "dlt_page_confirm": "Switching pages changes tariff accounting. Switching takes several minutes. Continue?",
+        "dlt_page_preparing": "Preparing the switch…",
+        "dlt_page_wait_title": "Switching the tariff page",
+        "dlt_page_waiting": "Waiting for the switch at {time}",
+        "dlt_page_success": "Page 1 is active.",
+        "dlt_page_timeout": "The switch time has passed, but the meter still reports page 2.",
+        "dlt_page_changed": "The switch settings changed. Read them again before retrying.",
+        "dlt_page_already_one": "Page 1 is already active. Refresh the meter status.",
+        "dlt_page_write_failed": "The meter did not acknowledge the switch time write.",
+        "dlt_page_readback_failed": "The stored switch time did not match on readback.",
 
         # Serial number decoding
         "lbl_serial_decoding": "Serial Number Decoding:",
@@ -753,7 +798,7 @@ TRANSLATIONS = {
         "tab_settings": "设备设置",
         "tab_tariff": "费率时段表",
         "tab_archives": "档案",
-        "tab_service_info": "服务信息",
+        "tab_service_info": "服务",
         "lbl_technical_model": "技术\n电表型号",
         "lbl_technical_protocol": "技术\n协议版本",
         "lbl_device_tag": "设备标签",
@@ -862,6 +907,8 @@ TRANSLATIONS = {
         "btn_export_settings_file": "导出到文件",
         "lbl_clear_energy": "清除电能读数",
         "btn_clear_energy": "清除",
+        "msg_contract_date_change_warning": "累计电能和现有档案将保留。新档案将按新的结算日期生成。由于电表不保存档案快照的时间戳，旧记录的日期可能显示不正确。\n\n是否更改结算日期？",
+        "msg_contract_date_saved": "结算日期已更改。累计电能和现有档案均已保留。",
         "msg_export_type_required": "自动识别电表类型后才能导出。",
         "msg_export_retry": "轮询尚未停止，请重试。",
 
@@ -906,6 +953,24 @@ TRANSLATIONS = {
         "info_autofill_busy": "正在填写电表信息…",
         "btn_autofill_dlt": "从 DL/T 645 填写",
         "lbl_dlt_registers": "DL/T 645 寄存器",
+        "lbl_dlt_meter_serial": "电表序列号:",
+        "lbl_dlt_channel_a_serial": "A 通道序列号:",
+        "lbl_dlt_channel_b_serial": "B 通道序列号:",
+        "lbl_dlt_active_page": "当前费率时段表页码:",
+        "btn_dlt_page_one": "切换到第 1 页",
+        "dlt_switch_not_set": "未设置",
+        "dlt_page_confirm_title": "切换到第 1 页",
+        "dlt_page_scheduled": "计划切换时间：{time}。",
+        "dlt_page_confirm": "切换页面会改变分时计量。切换过程需要几分钟。是否继续？",
+        "dlt_page_preparing": "正在准备切换…",
+        "dlt_page_wait_title": "正在切换费率页",
+        "dlt_page_waiting": "等待 {time} 切换",
+        "dlt_page_success": "第 1 页已启用。",
+        "dlt_page_timeout": "切换时间已过，但电表仍显示第 2 页。",
+        "dlt_page_changed": "切换设置已更改。请重新读取后再试。",
+        "dlt_page_already_one": "第 1 页已经启用。请刷新电表状态。",
+        "dlt_page_write_failed": "电表未确认切换时间写入。",
+        "dlt_page_readback_failed": "回读的切换时间不一致。",
 
         # 序列号解析
         "lbl_serial_decoding": "序列号解析：",
@@ -1340,13 +1405,23 @@ def set_language(lang_code):
     notebook.tab(tab_settings, text=tr("tab_settings"))
     notebook.tab(tab_tariff, text=tr("tab_tariff"))
     notebook.tab(tab_archives, text=tr("tab_archives"))
+    archive_panel.refresh_language()
     notebook.tab(tab_service_info, text=tr("tab_service_info"))
     service_info_heading.config(text=tr("tab_service_info"))
     dlt_info_heading.config(text=tr("lbl_dlt_registers"))
-    dlt_serial_caption.config(text=tr("lbl_serial"))
+    dlt_serial_caption.config(text=tr("lbl_dlt_meter_serial").rstrip(":："))
     dlt_serial_change_button.config(text=tr("btn_change"))
+    dlt_page_one_button.config(text=tr("btn_dlt_page_one"))
+    if dlt_page_status_key:
+        _set_dlt_page_status(dlt_page_status_key, time_text=dlt_page_status_time)
+    if dlt_page_wait_window and dlt_page_wait_window.winfo_exists():
+        dlt_page_wait_window.title(tr("app_name"))
+        dlt_page_wait_heading.config(text=tr("dlt_page_wait_title"))
+        dlt_page_wait_message.config(text=tr(dlt_page_status_key).format(time=dlt_page_status_time))
+    for field, key in dlt_extra_fields:
+        dlt_extra_captions[field].config(text=tr(key).rstrip(":："))
     for field, key in service_info_fields:
-        service_info_captions[field].config(text=tr(key).rstrip(":：") + ":")
+        service_info_captions[field].config(text=tr(key).rstrip(":："))
     tariff_title.configure(text=tr("lbl_current_tariff").rstrip(":：") + ":")
     tariff_channel_caption.configure(text={"ru": "Канал:", "en": "Channel:", "zh": "通道："}.get(current_language, "Канал:"))
     tariff_schedule_title.configure(text=tr("lbl_current_tariff_schedule"))
@@ -1546,6 +1621,13 @@ post_write_cooldown_until = 0
 operation_in_progress = False
 manual_write_in_progress = False
 settings_dialog_open = False
+dlt_page_switch_pending = None
+latest_dlt_active_page = None
+latest_dlt_switch_time = None
+latest_dlt_switch_time_display = ""
+dlt_page_status_key = None
+dlt_page_status_time = ""
+dlt_page_wait_window = None
 
 # Глобальные ссылки на модальные окна (для корректного закрытия)
 search_window_ref = None
@@ -1674,6 +1756,7 @@ def set_buttons_state(state):
     settings_btn.config(state=state)
     sync_pc_btn.config(state=state)
     tariff_schedule_button.config(state=state)
+    archive_panel.connection_changed()
     for button in (*info_action_buttons, *settings_action_buttons):
         button.config(state=state)
     if settings_decimal_combo is not None:
@@ -1860,12 +1943,12 @@ def _time_reader_worker():
                 settings_update_queue.put(("energy", connection, rows))
                 next_read["energy"] = time.monotonic() + 15
 
-            if (initializing or page == "service") and now >= next_read.get("service", 0):
+            if (initializing or page == "service" or dlt_page_switch_pending) and now >= next_read.get("service", 0):
                 service = read_device_service_info(*args)
                 if cancelled():
                     continue
                 settings_update_queue.put(("service", connection, service))
-                next_read["service"] = time.monotonic() + 2
+                next_read["service"] = time.monotonic() + (2 if dlt_page_switch_pending else 15)
             poll_initialized_connection = connection
             consecutive_read_errors = 0
 
@@ -3441,6 +3524,7 @@ def _activate_meter_connection(result, meter_type, *, confirmed):
     conn = result
     conn["device_type"] = meter_type
     conn["device_type_confirmed"] = confirmed
+    conn.setdefault("contract_dates", {})
     device_type = meter_type
     was_ever_connected = True
     is_device_ready = True
@@ -3551,6 +3635,10 @@ def connect_scan(*, automatic=False):
             if success and not scan_cancelled.is_set():
                 result["service_info"] = read_device_service_info(
                     result["port"], result["slave"], result["baud"], result["parity"]
+                )
+                result["contract_dates"] = read_device_contract_dates(
+                    result["port"], result["slave"], result["baud"],
+                    result["parity"], result.get("device_type") or "dual",
                 )
             scan_no_match[0] = not success and result is None
             scan_result[0] = result if success else None
@@ -5120,6 +5208,9 @@ def _check_settings_queue():
                         _show_service_info(value)
                 continue
             if settings is None:
+                if settings_decimal_combo is not None:
+                    settings_decimal_combo.set("")
+                    settings_decimal_combo.configure(state="disabled")
                 tariff_energy_snapshot = (None, {})
                 _refresh_tariff_energy()
             latest_verification_settings = settings
@@ -5208,12 +5299,181 @@ def _set_app_title(info=None):
 
 
 def _show_service_info(info):
+    global latest_dlt_active_page, latest_dlt_switch_time, latest_dlt_switch_time_display
+    global dlt_page_switch_pending
     for field, label in service_info_values.items():
         label.config(text=info.get(field) or "—")
     dlt_serial_value.config(text=info.get("dlt_serial_number") or "—")
+    for field, label in dlt_extra_values.items():
+        label.config(text=info.get(field) or "—")
+    latest_dlt_switch_time = info.get("dlt_switch_time")
+    latest_dlt_switch_time_display = info.get("dlt_switch_time_display") or ""
+    page = info.get("dlt_active_tariff_page")
+    latest_dlt_active_page = page
+    if dlt_page_switch_pending and page == 1:
+        dlt_page_switch_pending = None
+        _set_dlt_page_status(None)
+        _close_dlt_page_wait_window()
+    elif page == 1:
+        _set_dlt_page_status(None)
+    elif not conn and dlt_page_switch_pending:
+        dlt_page_switch_pending = None
+        _set_dlt_page_status(None)
+        _close_dlt_page_wait_window()
+    elif not conn:
+        _set_dlt_page_status(None)
+    dlt_page_one_button.config(
+        state="normal" if (
+            conn and not _virtual_connection() and page == 2
+            and latest_dlt_switch_time is not None
+            and not dlt_page_switch_pending and not operation_in_progress
+        ) else "disabled"
+    )
     dlt_serial_change_button.config(
         state="normal" if conn and not _virtual_connection() else "disabled"
     )
+
+
+def _set_dlt_page_status(key, *, time_text=""):
+    global dlt_page_status_key, dlt_page_status_time
+    dlt_page_status_key = key
+    dlt_page_status_time = time_text
+    text = tr(key).format(time=time_text) if key else ""
+    dlt_page_status_label.config(text=text)
+    if dlt_page_wait_window and dlt_page_wait_window.winfo_exists():
+        dlt_page_wait_message.config(text=text)
+
+
+def _open_dlt_page_wait_window():
+    global dlt_page_wait_window, dlt_page_wait_heading, dlt_page_wait_message
+    win = tk.Toplevel(root, cursor="watch")
+    win.withdraw()
+    win.title(tr("dlt_page_wait_title"))
+    win.transient(root)
+    win.resizable(False, False)
+    card = tk.Frame(win)
+    card.pack(fill="both", expand=True)
+    dlt_page_wait_heading = ttk.Label(
+        card, text=tr("dlt_page_wait_title"), style="Emis.Heading.TLabel",
+    )
+    dlt_page_wait_heading.pack(anchor="center")
+    dlt_page_wait_message = ttk.Label(
+        card, text=tr(dlt_page_status_key), justify="center", wraplength=350,
+    )
+    dlt_page_wait_message.pack(pady=(12, 14))
+    card.configure(padx=20, pady=20)
+    win.protocol("WM_DELETE_WINDOW", lambda: None)
+    win.update_idletasks()
+    x = root.winfo_rootx() + (root.winfo_width() - win.winfo_reqwidth()) // 2
+    y = root.winfo_rooty() + (root.winfo_height() - win.winfo_reqheight()) // 2
+    win.geometry(f"{x:+d}{y:+d}")
+    win.deiconify()
+    win.wait_visibility()
+    win.grab_set()
+    dlt_page_wait_window = win
+
+
+def _close_dlt_page_wait_window():
+    global dlt_page_wait_window
+    win = dlt_page_wait_window
+    dlt_page_wait_window = None
+    if win and win.winfo_exists():
+        try:
+            win.grab_release()
+        except tk.TclError:
+            pass
+        win.destroy()
+
+
+def _check_dlt_page_switch_deadline():
+    global dlt_page_switch_pending
+    pending = dlt_page_switch_pending
+    if not pending:
+        return
+    if conn is not pending["connection"]:
+        dlt_page_switch_pending = None
+        _set_dlt_page_status(None)
+        _close_dlt_page_wait_window()
+        return
+    if time.monotonic() >= pending["deadline"]:
+        dlt_page_switch_pending = None
+        _set_dlt_page_status("dlt_page_timeout")
+        dlt_page_one_button.config(state="normal")
+        _close_dlt_page_wait_window()
+        _show_emis_notice(tr("dlg_warning"), tr("dlt_page_timeout"))
+        return
+    root.after(3000, _check_dlt_page_switch_deadline)
+
+
+def _on_switch_dlt_page_one():
+    global operation_in_progress
+    if (not conn or _virtual_connection() or operation_in_progress
+            or dlt_page_switch_pending or not latest_dlt_switch_time
+            or latest_dlt_active_page != 2):
+        return
+    message = tr("dlt_page_confirm")
+    if latest_dlt_switch_time_display:
+        message = tr("dlt_page_scheduled").format(time=latest_dlt_switch_time_display) + "\n" + message
+    if not _show_confirm_dialog(
+        tr("dlt_page_confirm_title"), message
+    ):
+        return
+    connection = conn
+    expected = latest_dlt_switch_time
+    operation_in_progress = True
+    dlt_page_one_button.config(state="disabled")
+    _set_dlt_page_status("dlt_page_preparing")
+
+    def finish(target, error, stopped):
+        global operation_in_progress, dlt_page_switch_pending
+        operation_in_progress = False
+        if conn is connection and stopped:
+            start_time_reader()
+        if conn is not connection:
+            _set_dlt_page_status(None)
+            _close_dlt_page_wait_window()
+            return
+        if error:
+            _set_dlt_page_status(None)
+            _close_dlt_page_wait_window()
+            dlt_page_one_button.config(state="normal")
+            _show_modal_notice(tr("dlg_write_error"), str(error))
+            return
+        time_text = target.strftime("%Y-%m-%d %H:%M")
+        dlt_page_switch_pending = {
+            "connection": connection,
+            "deadline": time.monotonic() + 220,
+        }
+        _set_dlt_page_status("dlt_page_waiting", time_text=time_text)
+        root.after(3000, _check_dlt_page_switch_deadline)
+
+    def worker():
+        stopped = False
+        target = None
+        error = None
+        try:
+            stopped = stop_time_reader()
+            if not stopped:
+                raise RuntimeError(tr("dlg_poll_stop_pending"))
+            if conn is not connection:
+                raise RuntimeError(tr("dlg_no_connection"))
+            target = schedule_device_first_tariff_page(
+                connection["port"], connection["slave"],
+                connection["baud"], connection["parity"], expected,
+            )
+        except ValueError as exc:
+            error_key = {
+                "Tariff switch time changed before confirmation": "dlt_page_changed",
+                "Tariff page 2 is no longer active": "dlt_page_already_one",
+                "Tariff page transition was not acknowledged": "dlt_page_write_failed",
+                "Tariff page transition readback does not match": "dlt_page_readback_failed",
+            }.get(str(exc))
+            error = tr(error_key) if error_key else str(exc)
+        except Exception as exc:
+            error = str(exc)
+        root.after(0, finish, target, error, stopped)
+
+    threading.Thread(target=worker, daemon=True).start()
 
 
 def _update_meter_status_details(info):
@@ -7388,8 +7648,413 @@ class PulseConstantSwitch(EmisSegmentSwitch):
         self._render_cells(width, height, cells, arrows)
 
 
+class ArchivePanel:
+    def __init__(self, parent):
+        self.data = {}
+        self.contract_dates = {}
+        self.busy = False
+        self.card = ttk.Frame(parent, padding=16, style="Emis.Card.TFrame")
+        self.card.pack(padx=16, pady=(10, 8), fill="x")
+        self.title = ttk.Label(self.card, style="Emis.Heading.TLabel")
+        self.title.pack(pady=(0, 10))
+        controls = ttk.Frame(self.card)
+        controls.pack(fill="x")
+        controls.grid_columnconfigure(2, weight=1)
+        self.channel_caption = ttk.Label(controls, foreground="#53645F")
+        self.channel_caption.grid(row=0, column=0, sticky="e", padx=(0, 10), pady=6)
+        channel_line = ttk.Frame(controls)
+        channel_line.grid(row=0, column=1, sticky="w", pady=6)
+        self.channel = EmisSegmentSwitch(channel_line, 170, (tr("lbl_channel_a"), tr("lbl_channel_b")))
+        self.channel.current(0)
+        self.channel.pack(side="left")
+        self.channel_spacer = ttk.Frame(channel_line, width=170, height=39)
+        actions = ttk.Frame(controls)
+        actions.grid(row=0, column=2, sticky="e", pady=6)
+        self.read_button = ttk.Button(actions, style="Emis.Primary.TButton", command=self.read, width=16)
+        self.read_button.pack_forget()
+        self.read_button.pack(side="left", padx=(12, 0))
+        self.mode_caption = ttk.Label(controls, foreground="#53645F")
+        self.mode_caption.grid(row=1, column=0, sticky="e", padx=(0, 10), pady=6)
+        self.mode = EmisSegmentSwitch(controls, 340)
+        self.mode.grid(row=1, column=1, columnspan=2, sticky="w", pady=6)
+        for combo in (self.channel, self.mode):
+            combo.bind("<<ComboboxSelected>>", lambda event: self.render())
+        date_caption_frame = ttk.Frame(controls)
+        date_caption_frame.grid(row=2, column=0, sticky="e", padx=(0, 10), pady=(12, 8))
+        self.date_caption = ttk.Label(date_caption_frame, foreground="#53645F", justify="right")
+        self.date_caption.pack(side="left", anchor="center")
+        ttk.Label(date_caption_frame, text=":" , foreground="#53645F").pack(side="left", anchor="center")
+        date_row = ttk.Frame(controls)
+        date_row.grid(row=2, column=1, sticky="w", pady=(12, 8))
+        date_row.grid_columnconfigure(1, minsize=170)
+        date_value_cell = ttk.Frame(date_row, width=170, height=39)
+        date_value_cell.grid(row=0, column=0)
+        date_value_cell.pack_propagate(False)
+        self.date_label = ttk.Label(date_value_cell, anchor="center")
+        self.date_label.pack(fill="both", expand=True)
+        self.change_button = ttk.Button(date_row, command=self.change_date, width=16)
+        self.change_button.grid(row=0, column=1, sticky="ew", padx=(20, 0))
+        table_frame = ttk.Frame(self.card)
+        table_frame.pack(fill="x")
+        table_frame.bind("<Configure>", lambda event: self.note.configure(wraplength=min(520, max(200, event.width - 12))))
+        self.table = tk.Frame(table_frame, background="#CBD7D5", padx=1, pady=1)
+        self.table.pack(fill="x")
+        self.headings = []
+        for column, width in enumerate((85, 130, 120, 95, 78, 78, 78, 78)):
+            self.table.grid_columnconfigure(column, minsize=width, weight=1)
+            heading = ttk.Label(self.table, anchor="center", padding=(6, 4))
+            heading.grid(row=0, column=column, sticky="nsew", padx=(1, 0), pady=(1, 0))
+            self.headings.append(heading)
+        body = ttk.Frame(table_frame)
+        body.pack(fill="x")
+        canvas = tk.Canvas(body, height=6*26, background="#FFFFFF", highlightthickness=0)
+        canvas.pack(side="left", fill="x", expand=True)
+        self.table_body = tk.Frame(canvas, background="#CBD7D5", padx=1, pady=1)
+        window = canvas.create_window((0, 0), window=self.table_body, anchor="nw")
+        for column, width in enumerate((85, 130, 120, 95, 78, 78, 78, 78)):
+            self.table_body.grid_columnconfigure(column, minsize=width, weight=1)
+        self.table_body.bind("<Configure>", lambda event: canvas.configure(scrollregion=canvas.bbox("all")))
+        canvas.bind("<Configure>", lambda event: canvas.itemconfigure(window, width=event.width))
+        scroll = ttk.Scrollbar(body, orient="vertical", command=canvas.yview)
+        scroll.pack(side="right", fill="y")
+        canvas.configure(yscrollcommand=scroll.set)
+        self.table_canvas = canvas
+        self.table.pack_configure(padx=(0, scroll.winfo_reqwidth()))
+        self.note = ttk.Label(self.card, justify="left", foreground="#53645F")
+        self.note.pack(fill="x", pady=(10, 0))
+        self.export_button = ttk.Button(actions, command=self.export, width=16)
+        self.export_button.pack(side="left", padx=(12, 0))
+        self.refresh_language()
+        self.connection_changed()
+
+    def text(self, ru, en, zh):
+        return {"ru": ru, "en": en, "zh": zh}.get(current_language, ru)
+
+    def refresh_language(self):
+        mode = max(0, self.mode.current())
+        self.channel.configure(values=(tr("lbl_channel_a"), tr("lbl_channel_b")) if device_type == "dual" else (tr("lbl_channel_a"),))
+        self.title.configure(text=self.text("Месячный архив электрической энергии", "Monthly energy archive", "月度电能档案"))
+        self.channel_caption.configure(text=self.text("Канал:", "Channel:", "通道："))
+        self.mode_caption.configure(text=self.text("Отображение:", "Display:", "显示方式："))
+        self.date_caption.configure(text=self.text("Контрактный\nдень и час", "Contract day\nand hour", "结算日和小时"))
+        self.mode.configure(values=(self.text("Расход за период", "Period consumption", "期间用电量"), self.text("Накопленные показания", "Cumulative readings", "累计读数")))
+        self.mode.current(mode)
+        self.read_button.configure(text=self.text("Считать архивы", "Read archives", "读取档案"))
+        self.change_button.configure(text=tr("btn_change"))
+        self.export_button.configure(text=self.text("Экспорт в Excel", "Export to Excel", "导出到 Excel"))
+        unit = self.text("кВт·ч", "kWh", "kWh")
+        headers = (self.text("Месяц", "Month", "月份"), self.text("Дата снимка", "Reading date", "读数日期"), self.text("Вид энергии", "Energy type", "电能类型"), self.text("Итого, кВт·ч", "Total, kWh", "总计, kWh"), *(f"T{i}, {unit}" for i in range(1, 5)))
+        for heading, label in zip(self.headings, headers):
+            heading.configure(text=label)
+        self.note.configure(text=self.text("Примечание: даты архивов рассчитаны по текущему контрактному дню и часу. Нулевые архивы могут означать отсутствие записи. Прочерк — расход не определён.", "Note: archive dates are calculated from the current contract day and hour. Zero records may mean no archive entry. A dash indicates unavailable consumption.", "注：档案日期按当前结算日和小时计算。零值可能表示没有档案记录。破折号表示用电量不可计算。"))
+        self.render()
+
+    def key(self):
+        return ("a", "b")[max(0, self.channel.current())]
+
+    def connection_changed(self):
+        self.data.clear()
+        self.contract_dates = conn.get("contract_dates", {}) if conn else {}
+        self.channel.configure(values=(tr("lbl_channel_a"), tr("lbl_channel_b")) if device_type == "dual" else (tr("lbl_channel_a"),))
+        self.channel.current(0)
+        if device_type == "dual":
+            self.channel_caption.grid()
+            self.channel_spacer.pack_forget()
+            self.channel.pack(side="left")
+        else:
+            self.channel_caption.grid_remove()
+            self.channel.pack_forget()
+            self.channel_spacer.pack(side="left")
+        self.render()
+
+    def render(self):
+        for cell in self.table_body.winfo_children():
+            cell.destroy()
+        self.table_canvas.yview_moveto(0)
+        channel = self.key()
+        archive = self.data.get((channel, "energy_pos"))
+        reverse_archive = self.data.get((channel, "energy_neg"))
+        loaded = archive is not None and reverse_archive is not None
+        enabled = bool(conn) and not _virtual_connection() and not self.busy
+        self.read_button.configure(state="normal" if enabled else "disabled")
+        self.change_button.configure(state="normal" if enabled else "disabled")
+        selectors_enabled = any(
+            (key, "energy_pos") in self.data and (key, "energy_neg") in self.data
+            for key in ("a", "b")
+        ) and not self.busy
+        self.export_button.configure(state="normal" if selectors_enabled else "disabled")
+        for combo in (self.channel, self.mode):
+            combo.configure(state="normal" if selectors_enabled else "disabled")
+        contract = self.contract_dates.get(channel.upper())
+        if contract:
+            day, hour = contract["contract_day"], contract["contract_hour"]
+        elif archive:
+            day, hour = archive["contract_day"], archive["contract_hour"]
+        else:
+            day = hour = None
+        date = self.text(f"{day}-е число, {hour:02d}:00", f"Day {day}, {hour:02d}:00", f"{day}日，{hour:02d}:00") if day is not None and hour is not None else "—"
+        self.date_label.configure(text=date)
+        if not loaded:
+            self.note.pack_forget()
+            self.table_canvas.configure(height=76)
+            ttk.Label(
+                self.table_body,
+                text=self.text("В выгрузке нет полного архива канала.",
+                               "The export has no complete archive for this channel.", "导出文件没有此通道的完整档案。")
+                if _virtual_connection() and self.data else self.text("Нажмите «Считать архивы», чтобы увидеть данные.",
+                               "Select Read archives to view the data.", "点击“读取档案”查看数据。"),
+                foreground="#53645F", anchor="center",
+            ).grid(row=0, column=0, columnspan=8, sticky="ew", pady=24)
+            return
+        self.note.pack(anchor="w", pady=(10, 0))
+        self.table_canvas.configure(height=6 * 26)
+        rows = list(self.rows(channel))
+        for index, row in enumerate(rows):
+            for column, value in enumerate(row):
+                text = "—" if value is None else f"{value:.2f}" if isinstance(value, float) else value
+                options = {}
+                cell = ttk.Label(self.table_body, text=text, anchor="center", padding=(6, 3), **options)
+                cell.grid(row=index, column=column, sticky="nsew", padx=(1, 0), pady=(1, 0))
+                cell.bind("<MouseWheel>", lambda event: self.table_canvas.yview_scroll(-int(event.delta / 120), "units"))
+
+    def archive_records(self, channel):
+        forward = self.data[channel, "energy_pos"]["records"]
+        reverse = self.data[channel, "energy_neg"]["records"]
+        if len(forward) != len(reverse):
+            raise ValueError("Forward and reverse archive lengths differ")
+        for index, (forward_record, reverse_record) in enumerate(zip(forward, reverse)):
+            if not forward_record["closed"]:
+                continue
+            date = forward_record["date"]
+            if index + 1 < len(forward):
+                month = forward[index + 1]["date"].strftime("%m.%Y")
+            else:
+                month = (date.replace(day=1) - datetime.timedelta(days=1)).strftime("%m.%Y")
+            yield month, date, "energy_pos", forward_record
+            yield month, date, "energy_neg", reverse_record
+
+    def rows(self, channel):
+        names = {
+            "energy_pos": self.text("Прямая", "Forward", "正向"),
+            "energy_neg": self.text("Обратная", "Reverse", "反向"),
+        }
+        for month, date, kind, record in self.archive_records(channel):
+            data = record["consumption"] if self.mode.current() == 0 else record["values"]
+            yield (month, date.strftime("%d.%m.%Y %H:%M"), names[kind], *((data or {}).get(k) for k in ("total", "T1", "T2", "T3", "T4")))
+
+    def run(self, action, callback):
+        global operation_in_progress
+        if not conn or self.busy or operation_in_progress or writing_in_progress or settings_dialog_open:
+            return
+        connection = conn
+        args = tuple(conn[k] for k in ("port", "slave", "baud", "parity"))
+        operation_in_progress = self.busy = True
+        self.render()
+        root.config(cursor="watch")
+        disconnect_btn.configure(state="disabled")
+        wait = tk.Toplevel(root, background=emis_background, cursor="watch")
+        wait.withdraw()
+        wait.title(self.text("Чтение архивов", "Reading archives", "正在读取档案") if action.__name__ == "read_all" else self.text("Запись настроек", "Writing settings", "正在写入设置"))
+        wait.transient(root)
+        wait.resizable(False, False)
+        card = tk.Frame(wait, padx=20, pady=20)
+        card.pack()
+        ttk.Label(card, text=self.text("Чтение архивов", "Reading archives", "正在读取档案") if action.__name__ == "read_all" else self.text("Запись настроек", "Writing settings", "正在写入设置"),
+                  style="Emis.Heading.TLabel").pack()
+        ttk.Label(card, text=self.text("Идёт чтение архивов счётчика. Пожалуйста, подождите.",
+                  "Reading meter archives. Please wait.", "正在读取电表档案，请稍候。") if action.__name__ == "read_all" else self.text("Пожалуйста, подождите.", "Please wait.", "请稍候。"),
+                  wraplength=320, justify="center").pack(pady=(10, 12))
+        wait.protocol("WM_DELETE_WINDOW", lambda: None)
+        cancelled = threading.Event()
+        cancel_button = None
+        def cancel_read():
+            cancelled.set()
+            cancel_button.configure(state="disabled")
+        if action.__name__ == "read_all":
+            cancel_button = ttk.Button(card, text=tr("dlg_cancel"), command=cancel_read,
+                                       style="Emis.Danger.TButton")
+            cancel_button.pack(pady=(8, 0))
+            wait.protocol("WM_DELETE_WINDOW", cancel_read)
+        wait.update_idletasks()
+        x = root.winfo_rootx() + (root.winfo_width() - wait.winfo_reqwidth()) // 2
+        y = root.winfo_rooty() + (root.winfo_height() - wait.winfo_reqheight()) // 2
+        wait.geometry(f"{x:+d}{y:+d}")
+        wait.deiconify()
+        wait.grab_set()
+        results = queue.Queue()
+        def worker():
+            try:
+                if action.__name__ == "read_all":
+                    set_modbus_poll_cancelled(cancelled.is_set)
+                results.put(action(*args) if stop_time_reader() else (False, tr("dlg_poll_stop_pending")))
+            except Exception as error:
+                results.put((False, str(error)))
+        def finish():
+            global operation_in_progress
+            if results.empty():
+                root.after(100, finish)
+                return
+            success, result = results.get()
+            wait.grab_release()
+            wait.destroy()
+            operation_in_progress = self.busy = False
+            root.config(cursor="")
+            if conn is connection:
+                start_time_reader()
+                disconnect_btn.configure(state="normal")
+                if cancelled.is_set():
+                    pass
+                elif success:
+                    callback(result)
+                else:
+                    _show_modal_notice(tr("dlg_error"), result)
+            self.render()
+        threading.Thread(target=worker, daemon=True).start()
+        root.after(100, finish)
+
+    def read(self):
+        channels = ("a", "b") if device_type == "dual" else ("a",)
+        def read_all(*args):
+            archives = {}
+            for channel in channels:
+                for kind in ("energy_pos", "energy_neg"):
+                    success, result = read_device_monthly_archive(*args, kind, channel)
+                    if not success:
+                        return False, result
+                    archives[channel, kind] = result
+            return True, archives
+        def show_all(archives):
+            self.data = archives
+            for (channel, _kind), archive in archives.items():
+                self.contract_dates[channel.upper()] = {
+                    "contract_day": archive["contract_day"],
+                    "contract_hour": archive["contract_hour"],
+                }
+        self.run(read_all, show_all)
+
+    def change_date(self):
+        if not conn or _virtual_connection():
+            return
+        channel = self.key()
+        current_date = self.contract_dates.get(channel.upper())
+        if not current_date:
+            _show_modal_notice(
+                self.text("Расчётная дата", "Contract date", "结算日期"),
+                self.text("Не удалось прочитать текущий контрактный день и час. Переподключитесь к счётчику и попробуйте снова.", "Could not read the current contract day and hour. Reconnect to the meter and try again.", "无法读取当前结算日和小时。请重新连接电表后重试。"),
+            )
+            return
+        win = tk.Toplevel(root, background=emis_background)
+        win.title(self.text("Расчётная дата", "Contract date", "结算日期"))
+        win.transient(root)
+        win.grab_set()
+        card = ttk.Frame(win, padding=18, style="Emis.Card.TFrame")
+        card.pack(padx=12, pady=12)
+        day = tk.StringVar(value=str(current_date["contract_day"]))
+        hour = tk.StringVar(value=str(current_date["contract_hour"]))
+        for row, (label, var, low, high) in enumerate(((self.text("День", "Day", "日"), day, 1, DLT_CONTRACT_DAY_MAX), (self.text("Час", "Hour", "小时"), hour, 0, 23))):
+            ttk.Label(card, text=label).grid(row=row, column=0, padx=8, pady=5)
+            ttk.Combobox(card, textvariable=var, values=tuple(map(str, range(low, high+1))), state="readonly", width=5).grid(row=row, column=1)
+        def apply():
+            values = int(day.get()), int(hour.get())
+            if channel.upper() in self.contract_dates and values == (current_date["contract_day"], current_date["contract_hour"]):
+                win.destroy()
+                return
+            if not _confirm_protocol_export(
+                win,
+                heading=win.title(),
+                title=win.title(),
+                message=tr("msg_contract_date_change_warning"),
+            ):
+                return
+            dialog_title = win.title()
+            win.destroy()
+
+            def save_date(*args):
+                return change_device_contract_date(*args, values[0], values[1], channel)
+
+            def saved(_message):
+                self.contract_dates[channel.upper()] = {
+                    "contract_day": values[0],
+                    "contract_hour": values[1],
+                }
+                self.data.clear()
+                self.render()
+                _show_modal_notice(dialog_title, tr("msg_contract_date_saved"))
+
+            self.run(save_date, saved)
+        ttk.Button(card, text=tr("dlg_cancel"), command=win.destroy, style="Emis.Danger.TButton").grid(row=2, column=0, pady=12)
+        ttk.Button(card, text=tr("dlg_apply"), command=apply, style="Emis.Primary.TButton").grid(row=2, column=1, pady=12)
+        win.update_idletasks()
+        win.geometry(f"+{root.winfo_rootx()+(root.winfo_width()-win.winfo_width())//2}+{root.winfo_rooty()+(root.winfo_height()-win.winfo_height())//2}")
+
+    def export(self):
+        from openpyxl import Workbook
+        from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
+        if not self.data:
+            return
+        serial_number = (latest_verification_info or {}).get("serial_number", "")
+        serial_number = "".join(c for c in serial_number if c.isdigit())
+        filename = f"Месячные архивы {serial_number} {datetime.datetime.now():%Y-%m-%d}.xlsx"
+        path = filedialog.asksaveasfilename(parent=root, defaultextension=".xlsx", filetypes=[("Excel", "*.xlsx")], initialfile=filename)
+        if not path:
+            return
+        try:
+            workbook = Workbook()
+            workbook.remove(workbook.active)
+            names = {"energy_pos": "Прямая", "energy_neg": "Обратная"}
+            tariffs = ("Итого", "Т1", "Т2", "Т3", "Т4")
+            edge = Side(style="thin", color="CBD7D5")
+            dual = device_type == "dual"
+            for channel in ("a", "b") if dual else ("a",):
+                if (channel, "energy_pos") not in self.data or (channel, "energy_neg") not in self.data:
+                    continue
+                archive = self.data[channel, "energy_pos"]
+                letter = "А" if channel == "a" else "В"
+                sheet = workbook.create_sheet(f"Канал {letter}" if dual else "Архив")
+                sheet.merge_cells("A1:M1")
+                channel_title = f"Канал {letter}. " if dual else ""
+                sheet["A1"] = f"Месячный архив электрической энергии. {channel_title}Прямая и обратная энергия"
+                sheet["A1"].font = Font(bold=True, color="00664D", size=13)
+                sheet.merge_cells("A2:M2")
+                sheet["A2"] = f"Серийный номер: {serial_number or '—'}    Контрактный день: {archive['contract_day']:02d}    Контрактный час: {archive['contract_hour']:02d}:00"
+                sheet.merge_cells("A3:C3")
+                sheet["A3"] = "Расчётный период"
+                sheet.merge_cells("D3:H3")
+                sheet["D3"] = "Накопленные показания, кВт·ч"
+                sheet.merge_cells("I3:M3")
+                sheet["I3"] = "Расход за период, кВт·ч"
+                sheet.append(["Месяц", "Дата снимка", "Вид энергии", *tariffs, *tariffs])
+                for month, date, kind, record in self.archive_records(channel):
+                    keys = ("total", "T1", "T2", "T3", "T4")
+                    sheet.append([month, date, names[kind], *(record["values"].get(k) for k in keys), *((record["consumption"] or {}).get(k) for k in keys)])
+                    sheet.cell(sheet.max_row, 2).number_format = "dd.mm.yyyy hh:mm"
+                for row in sheet.iter_rows(min_row=3, max_row=sheet.max_row, max_col=13):
+                    for cell in row:
+                        cell.alignment = Alignment(horizontal="center", vertical="center")
+                        cell.border = Border(left=edge, right=edge, top=edge, bottom=edge)
+                        if cell.row <= 4:
+                            cell.fill = PatternFill("solid", fgColor="007A5E")
+                            cell.font = Font(color="FFFFFF", bold=True)
+                        if cell.row >= 5 and cell.column >= 4:
+                            cell.number_format = "0.00"
+                            if cell.value is None:
+                                cell.value = "—"
+                for column, width in zip("ABCDEFGHIJKLM", (14, 23, 17, *([13]*10))):
+                    sheet.column_dimensions[column].width = width
+                sheet.freeze_panes = "A5"
+                note_row = sheet.max_row + 2
+                sheet.merge_cells(start_row=note_row, start_column=1, end_row=note_row, end_column=13)
+                note = sheet.cell(note_row, 1, "Примечание: даты архивов расчётные. Нулевые архивы могут означать отсутствие записи. Прочерк — расход не определён.")
+                note.alignment = Alignment(wrap_text=True, vertical="center")
+                sheet.row_dimensions[note_row].height = 30
+            workbook.save(path)
+        except Exception as error:
+            _show_modal_notice(tr("dlg_error"), str(error))
+
+
 tab_archives = tk.Frame(notebook, background=emis_background)
 notebook.add(tab_archives, text=tr("tab_archives"))
+archive_panel = ArchivePanel(tab_archives)
 
 tab_service_info = tk.Frame(notebook, background=emis_background)
 notebook.add(tab_service_info, text=tr("tab_service_info"))
@@ -7416,24 +8081,48 @@ for row, (field, key) in enumerate(service_info_fields, start=1):
     service_info_values[field] = value
 
 dlt_info_card = ttk.Frame(service_info_cards, padding=(22, 16), style="Emis.Card.TFrame")
-dlt_info_card.grid(row=0, column=1, sticky="n")
+dlt_info_card.grid(row=0, column=1, sticky="nsew")
+dlt_info_card.grid_columnconfigure(1, minsize=130)
 dlt_info_heading = ttk.Label(dlt_info_card, text=tr("lbl_dlt_registers"), style="Emis.Heading.TLabel")
 dlt_info_heading.grid(row=0, column=0, columnspan=3, pady=(0, 8))
-dlt_serial_caption = ttk.Label(dlt_info_card, text=tr("lbl_serial"), foreground="#53645F")
-dlt_serial_caption.grid(row=1, column=0, sticky="e", padx=(0, 8), pady=4)
+dlt_serial_caption = _centered_parameter_caption(dlt_info_card, tr("lbl_dlt_meter_serial"), 1)
 dlt_serial_value = ttk.Label(dlt_info_card, text="—", font=("Consolas", 11), foreground=emis_text)
-dlt_serial_value.grid(row=1, column=1, sticky="w", padx=(0, 12), pady=4)
+dlt_serial_value.grid(row=1, column=1, sticky="w", padx=(10, 4), pady=4)
 dlt_serial_change_button = ttk.Button(
     dlt_info_card, text=tr("btn_change"),
-    command=lambda: _on_change_device_info("dlt_serial_number", "lbl_serial", dlt_serial_value),
+    command=lambda: _on_change_device_info("dlt_serial_number", "lbl_dlt_meter_serial", dlt_serial_value),
     state="disabled",
 )
-dlt_serial_change_button.grid(row=1, column=2, pady=4)
+dlt_serial_change_button.grid(row=1, column=2, sticky="e", padx=(10, 0), pady=4)
+
+dlt_extra_fields = (
+    ("dlt_channel_a_number", "lbl_dlt_channel_a_serial"),
+    ("dlt_channel_b_number", "lbl_dlt_channel_b_serial"),
+    ("dlt_active_tariff_page", "lbl_dlt_active_page"),
+)
+dlt_extra_captions = {}
+dlt_extra_values = {}
+for row, (field, key) in enumerate(dlt_extra_fields, start=2):
+    caption = _centered_parameter_caption(dlt_info_card, tr(key), row)
+    value = ttk.Label(dlt_info_card, text="—", font=("Consolas", 11), foreground=emis_text)
+    value.grid(row=row, column=1, sticky="w", padx=(10, 4), pady=4)
+    dlt_extra_captions[field] = caption
+    dlt_extra_values[field] = value
+dlt_page_one_button = ttk.Button(
+    dlt_info_card, text=tr("btn_dlt_page_one"),
+    command=_on_switch_dlt_page_one, style="Emis.Primary.TButton",
+    state="disabled",
+)
+dlt_page_one_button.grid(row=4, column=1, columnspan=2, sticky="e", pady=4)
+dlt_page_status_label = ttk.Label(
+    dlt_info_card, text="", foreground="#53645F", justify="center",
+)
+dlt_page_status_label.grid(row=6, column=0, columnspan=3, pady=(0, 4))
 
 tariff_cards = tk.Frame(tab_tariff, background=emis_background)
 tariff_cards.pack(padx=12, pady=(20, 12))
 tariff_panel = ttk.Frame(tariff_cards, padding=(16, 16), style="Emis.Card.TFrame")
-tariff_panel.grid(row=0, column=0, sticky="nsew", padx=(0, 10))
+tariff_panel.grid(row=0, column=0, sticky="nsew", pady=(0, 10))
 
 
 tariff_schedule_title = ttk.Label(tariff_panel, style="Emis.Heading.TLabel")
@@ -7468,7 +8157,7 @@ tariff_schedule_canvas.bind("<Configure>", lambda event: tariff_schedule_canvas.
 ))
 
 tariff_energy_section = ttk.Frame(tariff_cards, padding=(16, 16), style="Emis.Card.TFrame")
-tariff_energy_section.grid(row=0, column=1, sticky="nsew")
+tariff_energy_section.grid(row=1, column=0, sticky="nsew")
 tariff_energy_title = ttk.Label(tariff_energy_section, style="Emis.Heading.TLabel")
 tariff_energy_title.pack(pady=(0, 6))
 

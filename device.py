@@ -17,6 +17,7 @@ import minimalmodbus
 import dlt645
 import serial
 import time
+from contextlib import contextmanager
 from threading import Lock, local
 import datetime
 
@@ -62,6 +63,7 @@ from constants import (
     ENERGY_FACTOR,
     ENERGY_DECIMAL_PLACES,
     REG_ENERGY_CLEAR,
+    DLT_CONTRACT_DAY_MAX,
     ENERGY_TOTAL_REGISTERS,
     ENERGY_KWH_PER_UNIT, 
 )
@@ -116,7 +118,8 @@ def set_modbus_poll_cancelled(cancelled, *, fast=False):
 class _PacedInstrument(minimalmodbus.Instrument):
     request_interval_override_ms = None
 
-    def _communicate(self, request, number_of_bytes_to_read):
+    @contextmanager
+    def _paced_transaction(self):
         """Keep a minimum gap between transactions on the same COM port."""
         port = self.serial.port.upper()
         with _modbus_port_locks_guard:
@@ -139,9 +142,23 @@ class _PacedInstrument(minimalmodbus.Instrument):
                     break
                 time.sleep(min(remaining, 0.05))
             try:
-                return super()._communicate(request, number_of_bytes_to_read)
+                yield
             finally:
                 _modbus_completed_at[port] = time.monotonic()
+
+    def _communicate(self, request, number_of_bytes_to_read):
+        with self._paced_transaction():
+            return super()._communicate(request, number_of_bytes_to_read)
+
+    def communicate_dlt_frame(self, request):
+        with self._paced_transaction():
+            if not self.serial.is_open:
+                self.serial.open()
+            self.serial.reset_input_buffer()
+            self.serial.reset_output_buffer()
+            self.serial.write(request)
+            self.serial.flush()
+            return dlt645.receive_frame(self.serial)
 
 
 def make_instrument(port, slave, baud, parity_letter):
@@ -956,12 +973,43 @@ def read_device_service_info(port, slave, baud, parity):
                 except (OSError, minimalmodbus.ModbusException):
                     continue
             if not isinstance(port, VirtualMeter):
-                values["dlt_serial_number"] = _read_meter_number(dev, port)
+                number = _read_meter_number(dev, port)
+                values["dlt_serial_number"] = number
+                values["dlt_channel_a_number"] = number
+                if number:
+                    try:
+                        values["dlt_channel_b_number"] = dlt645.verify_second_channel(dev, number)
+                    except (OSError, ValueError, minimalmodbus.ModbusException):
+                        pass
+                    try:
+                        page = dlt645.read_active_tariff_page(dev, number)
+                        values["dlt_active_tariff_page"] = page
+                        switch_time = dlt645.read_tariff_switch_time(dev, number)
+                        values["dlt_switch_time"] = switch_time.hex()
+                        values["dlt_switch_time_display"] = dlt645.format_tariff_switch_time(switch_time)
+                    except (OSError, ValueError, minimalmodbus.ModbusException):
+                        pass
         finally:
             dev.serial.close()
     except (OSError, minimalmodbus.ModbusException):
         pass
     return values
+
+
+def schedule_device_first_tariff_page(port, slave, baud, parity, expected_switch_time):
+    """Schedule page 2 -> page 1 on the selected physical meter."""
+    if isinstance(port, VirtualMeter):
+        raise ValueError("Tariff page switching is unavailable in emulation")
+    dev = make_instrument(port, slave, baud, PARITY_MAP[parity])
+    try:
+        number = _read_meter_number(dev, port)
+        if not number:
+            raise ValueError("DL/T meter number is unavailable")
+        return dlt645.schedule_first_tariff_page(
+            dev, number, bytes.fromhex(expected_switch_time)
+        )
+    finally:
+        dev.serial.close()
 
 
 _selected_meter_numbers = {}
@@ -994,7 +1042,132 @@ def _read_meter_number(dev, port):
         number = _selected_meter_numbers[key]
         return dlt645.verify_address(dev, number) if number else ""
     except (OSError, ValueError, minimalmodbus.ModbusException):
-        return ""
+        _selected_meter_numbers.pop(key, None)
+        try:
+            number = dlt645.read_address(dev)
+            _selected_meter_numbers[key] = dlt645.verify_address(dev, number)
+            return number
+        except (OSError, ValueError, minimalmodbus.ModbusException):
+            return ""
+
+
+def read_device_monthly_archive(
+    port, slave, baud, parity, energy_type, channel="a"
+):
+    """Читает месячный архив выбранного канала."""
+
+    if isinstance(port, VirtualMeter):
+        return False, "Unavailable in emulation"
+
+    dev = None
+
+    try:
+        success, result = read_device_time(
+            port, slave, baud, parity
+        )
+
+        if not success:
+            return False, result
+
+        meter_time = datetime.datetime.strptime(
+            result["formatted"], "%Y-%m-%d %H:%M:%S"
+        )
+
+        dev = make_instrument(
+            port, slave, baud, PARITY_MAP[parity]
+        )
+
+        address = _read_meter_number(dev, port)
+
+        if not address:
+            return False, "Не удалось прочитать адрес DL/T 645."
+
+        if channel == "b":
+            address = dlt645.verify_second_channel(dev, address)
+
+        archive = dlt645.get_monthly_archive(
+            dev, address, energy_type, meter_time
+        )
+
+        return True, archive
+
+    except Exception as error:
+        return False, str(error)
+
+    finally:
+        if dev is not None:
+            dev.serial.close()
+
+
+def read_device_contract_dates(port, slave, baud, parity, device_type):
+    """Reads the contract day/hour for each meter channel without reading archives."""
+    if isinstance(port, VirtualMeter):
+        return {}
+
+    dev = None
+    result = {}
+    try:
+        dev = make_instrument(port, slave, baud, PARITY_MAP[parity])
+        number = _read_meter_number(dev, port)
+        if not number:
+            return result
+
+        channels = ("A", "B") if device_type == "dual" else ("A",)
+        for channel in channels:
+            try:
+                address = number if channel == "A" else dlt645.verify_second_channel(dev, number)
+                day, hour = dlt645.read_contract_date(dev, address)
+                result[channel] = {"contract_day": day, "contract_hour": hour}
+            except (OSError, ValueError, minimalmodbus.ModbusException):
+                result[channel] = None
+        return result
+    except (OSError, ValueError, minimalmodbus.ModbusException):
+        return result
+    finally:
+        if dev is not None:
+            dev.serial.close()
+
+
+def change_device_contract_date(
+    port, slave, baud, parity, day, hour, channel="a"
+):
+    """Changes the archive calculation date without clearing energy or archives."""
+
+    if not 1 <= day <= DLT_CONTRACT_DAY_MAX or not 0 <= hour <= 23:
+        return False, "Некорректный контрактный день или час."
+
+    if isinstance(port, VirtualMeter):
+        return False, "Unavailable in emulation"
+
+    dev = None
+
+    try:
+        dev = make_instrument(
+            port, slave, baud, PARITY_MAP[parity]
+        )
+
+        address = _read_meter_number(dev, port)
+
+        if not address:
+            return False, "Не удалось прочитать адрес DL/T 645."
+
+        if channel == "b":
+            address = dlt645.verify_second_channel(dev, address)
+
+        current_date = dlt645.read_contract_date(dev, address)
+
+        if current_date == (day, hour):
+            return True, "Расчётная дата уже установлена."
+
+        dlt645.write_contract_date(dev, address, day, hour)
+        return True, "Расчётная дата изменена. Накопленная энергия и существующие архивы сохранены."
+
+    except Exception as error:
+        return False, str(error)
+
+    finally:
+        if dev is not None:
+            dev.serial.close()
 
 
 def _write_meter_number(port, slave, baud, parity, number):
