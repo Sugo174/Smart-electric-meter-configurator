@@ -265,6 +265,8 @@ TRANSLATIONS = {
         "lbl_save_settings_file": "Сохранение параметров в файл",
         "btn_save_settings_file": "Сохранить настройки",
         "btn_export_settings_file": "Экспорт в файл",
+        "export_reading": "Считываются настройки и показания счётчика.",
+        "export_archive": "Чтение месячных архивов. Архив {current} из {total}.",
         "lbl_clear_energy": "Очистка показаний электроэнергии",
         "btn_clear_energy": "Очистить",
         "msg_contract_date_change_warning": "Накопленная энергия и существующие архивы сохраняются. Новые архивы будут формироваться по новой расчётной дате. Даты старых записей могут отображаться некорректно: счётчик не хранит временные метки архивных снимков.\n\nИзменить расчётную дату?",
@@ -585,6 +587,8 @@ TRANSLATIONS = {
         "lbl_save_settings_file": "Save settings to a file",
         "btn_save_settings_file": "Save settings",
         "btn_export_settings_file": "Export to file",
+        "export_reading": "Reading meter settings and measurements.",
+        "export_archive": "Reading monthly archives. Archive {current} of {total}.",
         "lbl_clear_energy": "Clear energy readings",
         "btn_clear_energy": "Clear",
         "msg_contract_date_change_warning": "Accumulated energy and existing archives will be preserved. New archives will use the new contract date. Dates of older records may be displayed incorrectly because the meter does not store timestamps for archive snapshots.\n\nChange the contract date?",
@@ -905,6 +909,8 @@ TRANSLATIONS = {
         "lbl_save_settings_file": "将参数保存到文件",
         "btn_save_settings_file": "保存设置",
         "btn_export_settings_file": "导出到文件",
+        "export_reading": "正在读取电表设置和测量值。",
+        "export_archive": "正在读取月度档案（{current}/{total}）。",
         "lbl_clear_energy": "清除电能读数",
         "btn_clear_energy": "清除",
         "msg_contract_date_change_warning": "累计电能和现有档案将保留。新档案将按新的结算日期生成。由于电表不保存档案快照的时间戳，旧记录的日期可能显示不正确。\n\n是否更改结算日期？",
@@ -1874,6 +1880,12 @@ def _time_reader_worker():
         set_modbus_poll_cancelled(cancelled, fast=initializing or verifying)
         args = (connection["port"], connection["slave"], connection["baud"], connection["parity"])
         now = time.monotonic()
+        if isinstance(connection["port"], VirtualMeter) and not dlt_page_switch_pending:
+            interval = connection["port"].poll_interval_ms / 1000
+            if now < next_read.get("virtual_cycle", 0):
+                time.sleep(min(0.1, interval))
+                continue
+            next_read["virtual_cycle"] = now + interval
         try:
             if not initializing and page in ("idle", "service") and now >= next_read.get("link", 0):
                 check_meter_connection(*args)
@@ -2584,7 +2596,7 @@ def _open_verification():
         return
 
     connection = conn
-    if not conn or not is_device_ready:
+    if not conn or not is_device_ready or _virtual_connection():
         return
 
     channels = ("ch1",) if device_type == "single" else ("ch1", "ch2")
@@ -3138,8 +3150,6 @@ def _refresh_measurement_controls():
 
 def _refresh_electrical_values(params):
     """Обновляет напряжение, ток и мощность в существующих полях."""
-    if _virtual_connection():
-        return
     if device_type == "single":
         readings = {"ch1": params}
         channel_labels = {
@@ -3161,6 +3171,9 @@ def _refresh_electrical_values(params):
             labels, MeasurementRun.QUANTITIES, units, precision
         ):
             if label is None or not label.winfo_exists():
+                continue
+            if _virtual_connection() and channel not in conn["port"].measurements:
+                label.config(text="—")
                 continue
             value = (
                 run.series[(channel, quantity)].mean
@@ -3300,11 +3313,11 @@ def _check_param_queue():
                 latest_parameters = params
                 _refresh_electrical_values(params)
                 if device_type == "single":
-                    if not _virtual_connection() and param_energy_abs_label and param_energy_abs_label.winfo_exists():
+                    if (not _virtual_connection() or "ch1" in conn["port"].measurements) and param_energy_abs_label and param_energy_abs_label.winfo_exists():
                         param_energy_abs_label.config(text=f"{params.get('energy_abs', 0):.{energy_decimals}f} {tr('unit_kwh')}")
-                    if not _virtual_connection() and param_energy_pos_label and param_energy_pos_label.winfo_exists():
+                    if (not _virtual_connection() or "ch1" in conn["port"].measurements) and param_energy_pos_label and param_energy_pos_label.winfo_exists():
                         param_energy_pos_label.config(text=f"{params.get('energy_pos', 0):.{energy_decimals}f} {tr('unit_kwh')}")
-                    if not _virtual_connection() and param_energy_neg_label and param_energy_neg_label.winfo_exists():
+                    if (not _virtual_connection() or "ch1" in conn["port"].measurements) and param_energy_neg_label and param_energy_neg_label.winfo_exists():
                         param_energy_neg_label.config(text=f"{params.get('energy_neg', 0):.{energy_decimals}f} {tr('unit_kwh')}")
                     if param_nom_voltage_label and param_nom_voltage_label.winfo_exists():
                         param_nom_voltage_label.config(text=f"{params.get('nom_voltage', 0):.0f} {tr('unit_v')}")
@@ -3312,22 +3325,22 @@ def _check_param_queue():
                         param_nom_current_label.config(text=f"{params.get('nom_current', 0):.0f} {tr('unit_a')}")
                 else:
                     # Канал 1
-                    if not _virtual_connection() and param_ch1_energy_abs_label and param_ch1_energy_abs_label.winfo_exists():
+                    if (not _virtual_connection() or "ch1" in conn["port"].measurements) and param_ch1_energy_abs_label and param_ch1_energy_abs_label.winfo_exists():
                         param_ch1_energy_abs_label.config(text=f"{params['ch1']['energy_abs']:.{energy_decimals}f} {tr('unit_kwh')}")
-                    if not _virtual_connection() and param_ch1_energy_pos_label and param_ch1_energy_pos_label.winfo_exists():
+                    if (not _virtual_connection() or "ch1" in conn["port"].measurements) and param_ch1_energy_pos_label and param_ch1_energy_pos_label.winfo_exists():
                         param_ch1_energy_pos_label.config(text=f"{params['ch1']['energy_pos']:.{energy_decimals}f} {tr('unit_kwh')}")
-                    if not _virtual_connection() and param_ch1_energy_neg_label and param_ch1_energy_neg_label.winfo_exists():
+                    if (not _virtual_connection() or "ch1" in conn["port"].measurements) and param_ch1_energy_neg_label and param_ch1_energy_neg_label.winfo_exists():
                         param_ch1_energy_neg_label.config(text=f"{params['ch1']['energy_neg']:.{energy_decimals}f} {tr('unit_kwh')}")
                     if param_ch1_nom_v_label and param_ch1_nom_v_label.winfo_exists():
                         param_ch1_nom_v_label.config(text=f"{params['ch1']['nom_voltage']:.0f} {tr('unit_v')}")
                     if param_ch1_nom_i_label and param_ch1_nom_i_label.winfo_exists():
                         param_ch1_nom_i_label.config(text=f"{params['ch1']['nom_current']:.0f} {tr('unit_a')}")
                     # Канал 2
-                    if not _virtual_connection() and param_ch2_energy_abs_label and param_ch2_energy_abs_label.winfo_exists():
+                    if (not _virtual_connection() or "ch2" in conn["port"].measurements) and param_ch2_energy_abs_label and param_ch2_energy_abs_label.winfo_exists():
                         param_ch2_energy_abs_label.config(text=f"{params['ch2']['energy_abs']:.{energy_decimals}f} {tr('unit_kwh')}")
-                    if not _virtual_connection() and param_ch2_energy_pos_label and param_ch2_energy_pos_label.winfo_exists():
+                    if (not _virtual_connection() or "ch2" in conn["port"].measurements) and param_ch2_energy_pos_label and param_ch2_energy_pos_label.winfo_exists():
                         param_ch2_energy_pos_label.config(text=f"{params['ch2']['energy_pos']:.{energy_decimals}f} {tr('unit_kwh')}")
-                    if not _virtual_connection() and param_ch2_energy_neg_label and param_ch2_energy_neg_label.winfo_exists():
+                    if (not _virtual_connection() or "ch2" in conn["port"].measurements) and param_ch2_energy_neg_label and param_ch2_energy_neg_label.winfo_exists():
                         param_ch2_energy_neg_label.config(text=f"{params['ch2']['energy_neg']:.{energy_decimals}f} {tr('unit_kwh')}")
                     if param_ch2_nom_v_label and param_ch2_nom_v_label.winfo_exists():
                         param_ch2_nom_v_label.config(text=f"{params['ch2']['nom_voltage']:.0f} {tr('unit_v')}")
@@ -4268,6 +4281,8 @@ def clear_energy_values():
             _show_modal_notice(tr("dlg_clear_error"), msg)
             return
 
+        if _virtual_connection():
+            archive_panel.render()
         _show_emis_notice(tr("dlg_write_success"), tr("dlg_clear_success"), wait=True)
 
         # Сбрасываем только актуальную очередь настроек
@@ -4845,7 +4860,7 @@ def _export_device_settings():
         return
     if not conn["device_type_confirmed"]:
         _show_emis_notice(
-            tr("btn_save_settings_file"), tr("msg_export_type_required"), wait=True
+            tr("btn_export_settings_file"), tr("msg_export_type_required"), wait=True
         )
         return
     previous_cursor = root.cget("cursor")
@@ -4855,6 +4870,26 @@ def _export_device_settings():
     connection = conn
     meter_type = device_type
     result_queue = queue.Queue()
+    archive_progress = queue.Queue()
+    archive_count = 4 if meter_type == "dual" else 2
+
+    wait = tk.Toplevel(root, background=emis_background, cursor="watch")
+    wait.withdraw()
+    wait.title(tr("app_name"))
+    wait.transient(root)
+    wait.resizable(False, False)
+    wait.protocol("WM_DELETE_WINDOW", lambda: None)
+    card = ttk.Frame(wait, style="Emis.Card.TFrame", padding=(18, 14))
+    card.pack(padx=12, pady=12)
+    ttk.Label(card, text=tr("btn_export_settings_file"), style="Emis.Heading.TLabel").pack()
+    status = ttk.Label(card, text=tr("export_reading"), anchor="center", width=48)
+    status.pack(pady=(10, 4))
+    wait.update_idletasks()
+    x = root.winfo_rootx() + (root.winfo_width() - wait.winfo_reqwidth()) // 2
+    y = root.winfo_rooty() + (root.winfo_height() - wait.winfo_reqheight()) // 2
+    wait.geometry(f"{x:+d}{y:+d}")
+    wait.deiconify()
+    wait.grab_set()
 
     def read_in_background():
         stopped = False
@@ -4865,7 +4900,7 @@ def _export_device_settings():
             if stopped:
                 data = read_device_export(
                     connection["port"], connection["slave"], connection["baud"],
-                    connection["parity"], meter_type,
+                    connection["parity"], meter_type, on_archive=archive_progress.put,
                 )
         except Exception as error:
             read_error = str(error)
@@ -4875,6 +4910,9 @@ def _export_device_settings():
         try:
             stopped, data, read_error = result_queue.get_nowait()
         except queue.Empty:
+            while not archive_progress.empty():
+                current = archive_progress.get_nowait()
+                status.configure(text=tr("export_archive").format(current=current, total=archive_count))
             root.after(100, finish)
             return
         try:
@@ -4883,19 +4921,20 @@ def _export_device_settings():
         finally:
             root.tk.call("tk", "busy", "forget", root._w)
             root.config(cursor=previous_cursor)
+            wait.destroy()
 
         if read_error is not None:
             _show_emis_notice(tr("dlg_input_error"), read_error, wait=True)
             return
         if not stopped:
-            _show_emis_notice(tr("btn_save_settings_file"), tr("msg_export_retry"), wait=True)
+            _show_emis_notice(tr("btn_export_settings_file"), tr("msg_export_retry"), wait=True)
             return
 
         serial_number = data["Сведения о приборе"]["Серийный номер"] or ""
         safe_serial = "".join(char for char in serial_number if char.isalnum() or char in "-_")
         date = data["Дата и время счётчика"].split(" ", 1)[0]
         destination = filedialog.asksaveasfilename(
-            parent=root, title=tr("btn_save_settings_file"), defaultextension=".emis",
+            parent=root, title=tr("btn_export_settings_file"), defaultextension=".emis",
             filetypes=[("ЭМИС", "*.emis")],
             initialfile=f"Настройки СКВТ {safe_serial or 'без номера'} {date}.emis",
         )
@@ -5324,13 +5363,13 @@ def _show_service_info(info):
         _set_dlt_page_status(None)
     dlt_page_one_button.config(
         state="normal" if (
-            conn and not _virtual_connection() and page == 2
+            conn and page == 2
             and latest_dlt_switch_time is not None
             and not dlt_page_switch_pending and not operation_in_progress
         ) else "disabled"
     )
     dlt_serial_change_button.config(
-        state="normal" if conn and not _virtual_connection() else "disabled"
+        state="normal" if conn else "disabled"
     )
 
 
@@ -5407,7 +5446,7 @@ def _check_dlt_page_switch_deadline():
 
 def _on_switch_dlt_page_one():
     global operation_in_progress
-    if (not conn or _virtual_connection() or operation_in_progress
+    if (not conn or operation_in_progress
             or dlt_page_switch_pending or not latest_dlt_switch_time
             or latest_dlt_active_page != 2):
         return
@@ -7755,6 +7794,10 @@ class ArchivePanel:
     def connection_changed(self):
         self.data.clear()
         self.contract_dates = conn.get("contract_dates", {}) if conn else {}
+        if _virtual_connection():
+            self.contract_dates = read_device_contract_dates(
+                conn["port"], conn["slave"], conn["baud"], conn["parity"], device_type
+            )
         self.channel.configure(values=(tr("lbl_channel_a"), tr("lbl_channel_b")) if device_type == "dual" else (tr("lbl_channel_a"),))
         self.channel.current(0)
         if device_type == "dual":
@@ -7775,7 +7818,7 @@ class ArchivePanel:
         archive = self.data.get((channel, "energy_pos"))
         reverse_archive = self.data.get((channel, "energy_neg"))
         loaded = archive is not None and reverse_archive is not None
-        enabled = bool(conn) and not _virtual_connection() and not self.busy
+        enabled = bool(conn) and not self.busy
         self.read_button.configure(state="normal" if enabled else "disabled")
         self.change_button.configure(state="normal" if enabled else "disabled")
         selectors_enabled = any(
@@ -7915,6 +7958,11 @@ class ArchivePanel:
     def read(self):
         channels = ("a", "b") if device_type == "dual" else ("a",)
         def read_all(*args):
+            if isinstance(args[0], VirtualMeter):
+                archives = args[0].archives
+                if not any((key, "energy_pos") in archives and (key, "energy_neg") in archives for key in channels):
+                    return False, self.text("В выгрузке нет полного архива.", "No complete archive in the export.", "导出文件中没有完整档案。")
+                return True, archives.copy()
             archives = {}
             for channel in channels:
                 for kind in ("energy_pos", "energy_neg"):
@@ -7933,10 +7981,12 @@ class ArchivePanel:
         self.run(read_all, show_all)
 
     def change_date(self):
-        if not conn or _virtual_connection():
+        if not conn:
             return
         channel = self.key()
         current_date = self.contract_dates.get(channel.upper())
+        if not current_date and _virtual_connection():
+            current_date = {"contract_day": 1, "contract_hour": 0}
         if not current_date:
             _show_modal_notice(
                 self.text("Расчётная дата", "Contract date", "结算日期"),
@@ -8249,12 +8299,14 @@ def _refresh_request_interval_display():
     virtual = _virtual_connection()
     verifying = verification_poll_active and conn is not None
     interval = MODBUS_DEFAULT_REQUEST_INTERVAL_MS if verifying else applied_interval_ms
-    request_interval_display.configure(text="—" if virtual else str(interval))
-    request_interval_button.configure(state="disabled" if virtual or verifying else "normal")
+    if virtual:
+        interval = conn["port"].poll_interval_ms
+    request_interval_display.configure(text=str(interval))
+    request_interval_button.configure(state="disabled" if verifying else "normal")
 
 
 def _edit_request_interval():
-    if _virtual_connection() or (verification_poll_active and conn is not None):
+    if verification_poll_active and conn is not None:
         return
 
     dialog = tk.Toplevel(root, background=emis_background)
@@ -8290,8 +8342,11 @@ def _edit_request_interval():
         if not valid():
             return
         interval_ms = int(value.get())
-        set_modbus_request_interval_ms(interval_ms)
-        applied_interval_ms = interval_ms
+        if _virtual_connection():
+            conn["port"].poll_interval_ms = interval_ms
+        else:
+            set_modbus_request_interval_ms(interval_ms)
+            applied_interval_ms = interval_ms
         request_interval_display.configure(text=str(interval_ms))
         dialog.destroy()
         root.update_idletasks()

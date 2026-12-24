@@ -25,6 +25,7 @@ from virtual_meter import VirtualMeter
 
 from constants import (
     max_modbus_address,
+    MODBUS_DEFAULT_REQUEST_INTERVAL_MS,
     REG_EN_PROG,
     REG_LOCAL_ADDR,
     REG_BAUD_CODE,
@@ -84,7 +85,6 @@ def list_com_ports():
 
 
 MODBUS_MIN_REQUEST_INTERVAL_MS = 50
-MODBUS_DEFAULT_REQUEST_INTERVAL_MS = 50
 MODBUS_SCAN_INTERVAL_MS = 5
 # The probe reply is seven bytes. Allow more receive time at lower baud rates.
 MODBUS_SCAN_TIMEOUT_BY_BAUD = {
@@ -685,7 +685,8 @@ def _read_energy_row(dev, offset=0):
 def read_tariff_energy(port, slave, baud, parity, device_type, *, include_total=False):
     """Читает Т1–Т4 по доступным каналам."""
     if isinstance(port, VirtualMeter):
-        return {}
+        return {key: rows if include_total else rows[:4]
+                for key, rows in port.tariff_energy.items()}
 
     dev = make_instrument(port, slave, baud, PARITY_MAP[parity])
     try:
@@ -731,6 +732,7 @@ def read_device_parameters(port, slave, baud, parity):
 
             # Энергия
             energy = _read_energy_row(dev)
+            captured = port.measurements.get("ch1", {}) if isinstance(port, VirtualMeter) else {}
 
             # Номинальное напряжение (0x001A)
             nom_v_regs = dev.read_registers(0x001A, 2, functioncode=3)
@@ -748,7 +750,8 @@ def read_device_parameters(port, slave, baud, parity):
                 "power": power,
                 **energy,
                 "nom_voltage": nom_voltage,
-                "nom_current": nom_current
+                "nom_current": nom_current,
+                **captured,
             }
         finally:
             dev.serial.close()
@@ -830,12 +833,14 @@ def read_device_parameters_dual(port, slave, baud, parity):
                 "ch1": {
                     "voltage": v1, "current": i1, "power": p1,
                     **ch1_energy,
-                    "nom_voltage": ch1_nom_v, "nom_current": ch1_nom_i
+                    "nom_voltage": ch1_nom_v, "nom_current": ch1_nom_i,
+                    **(port.measurements.get("ch1", {}) if isinstance(port, VirtualMeter) else {}),
                 },
                 "ch2": {
                     "voltage": v2, "current": i2, "power": p2,
                     **ch2_energy,
-                    "nom_voltage": ch2_nom_v, "nom_current": ch2_nom_i
+                    "nom_voltage": ch2_nom_v, "nom_current": ch2_nom_i,
+                    **(port.measurements.get("ch2", {}) if isinstance(port, VirtualMeter) else {}),
                 }
             }
         finally:
@@ -849,6 +854,21 @@ def clear_device_energy(port, slave, baud, parity):
     Очищает значения накопленной электроэнергии (Табл. 5.2 и 5.3).
     Записывает 23041 (0x5A01) в регистр 0xB000.
     """
+    if isinstance(port, VirtualMeter):
+        for reading in port.measurements.values():
+            for field in ("energy_abs", "energy_pos", "energy_neg"):
+                reading[field] = 0
+        for rows in port.tariff_energy.values():
+            for row in rows:
+                for field in ("energy_abs", "energy_pos", "energy_neg"):
+                    row[field] = 0
+        for archive in port.archives.values():
+            for record in archive["records"]:
+                for values in (record["values"], record["consumption"]):
+                    if values is not None:
+                        for tariff in values:
+                            values[tariff] = 0
+        return True, "OK"
     try:
         dev = make_instrument(port, slave, baud, PARITY_MAP[parity])
         try:
@@ -989,6 +1009,10 @@ def read_device_service_info(port, slave, baud, parity):
                         values["dlt_switch_time_display"] = dlt645.format_tariff_switch_time(switch_time)
                     except (OSError, ValueError, minimalmodbus.ModbusException):
                         pass
+            else:
+                values.update(port.service_info())
+                values["dlt_switch_time"] = values.get("dlt_switch_time_display") or "0000000000"
+                values["dlt_serial_number"] = port.dlt_serial_number
         finally:
             dev.serial.close()
     except (OSError, minimalmodbus.ModbusException):
@@ -999,7 +1023,12 @@ def read_device_service_info(port, slave, baud, parity):
 def schedule_device_first_tariff_page(port, slave, baud, parity, expected_switch_time):
     """Schedule page 2 -> page 1 on the selected physical meter."""
     if isinstance(port, VirtualMeter):
-        raise ValueError("Tariff page switching is unavailable in emulation")
+        if port.service_info().get("dlt_active_tariff_page") != 2 or port.pending_page_switch:
+            raise ValueError("Tariff page 2 is no longer active")
+        target = port.current_time().replace(second=0, microsecond=0) + datetime.timedelta(minutes=2)
+        port.pending_page_switch = target
+        port.dlt_service["dlt_switch_time_display"] = target.strftime("%Y-%m-%d %H:%M")
+        return target
     dev = make_instrument(port, slave, baud, PARITY_MAP[parity])
     try:
         number = _read_meter_number(dev, port)
@@ -1057,7 +1086,8 @@ def read_device_monthly_archive(
     """Читает месячный архив выбранного канала."""
 
     if isinstance(port, VirtualMeter):
-        return False, "Unavailable in emulation"
+        archive = port.archives.get((channel, energy_type))
+        return (True, archive) if archive is not None else (False, "Архив отсутствует в выгрузке.")
 
     dev = None
 
@@ -1102,7 +1132,11 @@ def read_device_monthly_archive(
 def read_device_contract_dates(port, slave, baud, parity, device_type):
     """Reads the contract day/hour for each meter channel without reading archives."""
     if isinstance(port, VirtualMeter):
-        return {}
+        return {
+            channel: {"contract_day": date["Контрактный день"], "contract_hour": date["Контрактный час"]}
+            for channel, date in port.contract_dates.items()
+            if date.get("Контрактный день") is not None and date.get("Контрактный час") is not None
+        }
 
     dev = None
     result = {}
@@ -1137,7 +1171,16 @@ def change_device_contract_date(
         return False, "Некорректный контрактный день или час."
 
     if isinstance(port, VirtualMeter):
-        return False, "Unavailable in emulation"
+        if channel not in ("a", "b") or (channel == "b" and port.device_type != "dual"):
+            return False, "Недоступный канал."
+        dates = dlt645.get_archive_dates(port.current_time(), day, hour)
+        port.contract_dates[channel.upper()] = {"Контрактный день": day, "Контрактный час": hour}
+        for (key, _), archive in port.archives.items():
+            if key == channel:
+                archive.update(contract_day=day, contract_hour=hour)
+                for record in archive["records"]:
+                    record["date"] = dates[record["position"]]
+        return True, "OK"
 
     dev = None
 
@@ -1172,7 +1215,16 @@ def change_device_contract_date(
 
 def _write_meter_number(port, slave, baud, parity, number):
     if isinstance(port, VirtualMeter):
-        return False, "Изменение номера DL/T недоступно для виртуального счётчика."
+        valid, number = validate_meter_serial_number(number)
+        if not valid:
+            return False, number
+        if number in ("000000000000", "999999999999"):
+            return False, "Зарезервированный номер DL/T."
+        port.dlt_serial_number = number
+        port.dlt_service["dlt_channel_a_number"] = number
+        if port.device_type == "dual":
+            port.dlt_service["dlt_channel_b_number"] = f"{int(number) + 1:012d}"
+        return True, "OK"
     key = str(port).upper()
     dev = None
     try:
@@ -1299,12 +1351,15 @@ def autofill_device_info(
     """Синхронизирует часы и заполняет информацию по номеру прибора."""
     if serial_number is None:
         if isinstance(port, VirtualMeter):
-            return False, "Чтение номера DL/T недоступно для виртуального счётчика."
-        selected = _selected_meter_numbers.get(str(port).upper())
-        success, result = select_meter_number(port, slave, baud, parity, selected)
-        if not success:
-            return False, "Не удалось прочитать номер DL/T: " + str(result)
-        serial_number = result
+            serial_number = port.dlt_serial_number
+            if not serial_number:
+                return False, "В выгрузке отсутствует номер DL/T."
+        else:
+            selected = _selected_meter_numbers.get(str(port).upper())
+            success, result = select_meter_number(port, slave, baud, parity, selected)
+            if not success:
+                return False, "Не удалось прочитать номер DL/T: " + str(result)
+            serial_number = result
     valid, result = validate_scanned_serial_number(serial_number)
     if not valid:
         return False, result
@@ -1574,7 +1629,7 @@ def write_decimal_places(port, slave, baud, parity, value):
                 pass
 
 
-def read_device_export(port, slave, baud, parity, device_type):
+def read_device_export(port, slave, baud, parity, device_type, *, on_archive=None):
     """Собирает данные счётчика для выгрузки без записи регистров."""
     connection = (port, slave, baud, parity)
     read_parameters = read_device_parameters_dual if device_type == "dual" else read_device_parameters
@@ -1603,10 +1658,24 @@ def read_device_export(port, slave, baud, parity, device_type):
             )
         }
         sign_word = dev.read_register(0xA00B, functioncode=3)
-        energy_decimals = dev.read_register(0xA011, functioncode=3)
+        tariff_count = dev.read_register(REG_TARIFF_PERIOD_COUNT, functioncode=3)
         tariff_registers = dev.read_registers(
             REG_TARIFF_SCHEDULE_START, TARIFF_SCHEDULE_RECORD_COUNT * 2, functioncode=3
         )
+        if isinstance(port, VirtualMeter):
+            dlt_number = port.dlt_serial_number
+            contract_dates = port.contract_dates.copy()
+        else:
+            dlt_number = _read_meter_number(dev, port)
+            contract_dates = {}
+            if dlt_number:
+                for channel in ("A", "B") if device_type == "dual" else ("A",):
+                    try:
+                        address = dlt_number if channel == "A" else dlt645.verify_second_channel(dev, dlt_number)
+                        day, hour = dlt645.read_contract_date(dev, address)
+                        contract_dates[channel] = {"Контрактный день": day, "Контрактный час": hour}
+                    except (OSError, ValueError, minimalmodbus.ModbusException):
+                        contract_dates[channel] = {"Контрактный день": None, "Контрактный час": None}
     finally:
         dev.serial.close()
 
@@ -1615,18 +1684,43 @@ def read_device_export(port, slave, baud, parity, device_type):
     settings = readings["настройки прибора"]
     params = readings["номинальные параметры"]
 
+    measurements = {}
+    tariff_energy = read_tariff_energy(*connection, device_type, include_total=True)
+    dlt_service = read_device_service_info(*connection)
+    archive_data = {}
     channels = {}
     for letter, key, index in (("A", "a", 1), ("B", "b", 2)):
         if index == 2 and device_type != "dual":
             break
         channel_params = params[f"ch{index}"] if device_type == "dual" else params
+        measurements[f"ch{index}"] = {
+            field: channel_params[field]
+            for field in ("voltage", "current", "power", "energy_abs", "energy_pos", "energy_neg")
+        }
+        if isinstance(port, VirtualMeter) and f"ch{index}" not in port.measurements:
+            measurements.pop(f"ch{index}")
+        archives = {}
+        for direction, kind in enumerate(("energy_pos", "energy_neg"), start=1):
+            if on_archive is not None:
+                on_archive((index - 1) * 2 + direction)
+            success, result = read_device_monthly_archive(*connection, kind, key)
+            if success:
+                archives[kind] = {
+                    **result,
+                    "records": [
+                        {**record, "date": record["date"].isoformat()}
+                        for record in result["records"]
+                    ],
+                }
+        if archives:
+            archive_data[key] = archives
         channels[letter] = {
             "Максимальный ток, А": settings[f"max_current_{key}"],
             "Номинальное напряжение, В": channel_params["nom_voltage"],
             "Постоянная импульсного выхода, имп/кВт·ч": settings[f"pulse_constant_ch{index}"],
         }
 
-    tariff = {"Исходные регистры": tariff_registers}
+    tariff = {"Количество тарифных периодов": tariff_count, "Исходные регистры": tariff_registers}
     try:
         periods = parse_tariff_schedule_registers(tariff_registers)
         tariff["Периоды"] = [
@@ -1645,8 +1739,10 @@ def read_device_export(port, slave, baud, parity, device_type):
             "Производитель": info["manufacturer"] or None,
             "Тип счётчика": info["meter_type"] or None,
             "Версия метрологического ПО": info["sw_version"] or None,
+            "Дата": info.get("release_date") or None,
         },
         "Дата и время счётчика": clock,
+        "День недели": readings["дата и время"]["data"].get("weekday"),
         "Настройки прибора": {
             "Число каналов": 2 if device_type == "dual" else 1,
             "Каналы": channels,
@@ -1657,6 +1753,17 @@ def read_device_export(port, slave, baud, parity, device_type):
         },
         "Тарифное расписание": tariff,
         "Сервисное инфо": service_info,
+        "Текущие показания": measurements,
+        "Энергия по тарифам": tariff_energy,
+        "Месячные архивы": archive_data,
+        "Регистры DL/T 645": {
+            "Серийный номер": dlt_number or None,
+            "Расчётные даты": contract_dates,
+            "Серийный номер канала А": dlt_service.get("dlt_channel_a_number"),
+            "Серийный номер канала Б": dlt_service.get("dlt_channel_b_number") if device_type == "dual" else None,
+            "Активная страница": dlt_service.get("dlt_active_tariff_page"),
+            "Время переключения": dlt_service.get("dlt_switch_time_display"),
+        },
         "Дополнительные регистры": {
             "Знак действительных значений": {
                 "Слово регистра": sign_word,

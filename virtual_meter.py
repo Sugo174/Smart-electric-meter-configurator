@@ -7,12 +7,12 @@ from types import SimpleNamespace
 import minimalmodbus
 
 from constants import (
-    max_modbus_address,
+    max_modbus_address, MODBUS_DEFAULT_REQUEST_INTERVAL_MS,
     BAUD_CODE_FROM_VAL, BAUD_VAL_FROM_CODE, PARITY_MAP, PARITY_STR_TO_VAL, PARITY_VAL_TO_STR,
     REG_BAUD_CODE, REG_CURRENT, REG_CURRENT_CH1, REG_CURRENT_CH2, REG_LOCAL_ADDR, REG_PARITY,
     REG_POWER, REG_POWER_CH1, REG_POWER_CH2, REG_PULSE_CONSTANT_CH1, REG_PULSE_CONSTANT_CH2,
     REG_TARIFF_SCHEDULE_START, REG_TIME_START, REG_VOLTAGE, REG_VOLTAGE_CH1, REG_VOLTAGE_CH2,
-    TARIFF_SCHEDULE_RECORD_COUNT,
+    TARIFF_SCHEDULE_RECORD_COUNT, REG_TARIFF_PERIOD_COUNT,
 )
 
 
@@ -35,6 +35,36 @@ class VirtualMeter:
         if not 2000 <= self._clock.year <= 2099:
             raise ValueError("Год в выгрузке находится вне диапазона счётчика.")
         self._clock_started = monotonic()
+        self._weekday = snapshot.get("День недели") or self._clock.isoweekday()
+        dlt = snapshot.get("Регистры DL/T 645", {})
+        self.dlt_serial_number = dlt.get("Серийный номер") or ""
+        self.measurements = snapshot.get("Текущие показания", {})
+        self.tariff_energy = snapshot.get("Энергия по тарифам", {})
+        self.archives = {
+            (channel, kind): {
+                **archive,
+                "records": [
+                    {**record, "date": datetime.fromisoformat(record["date"])}
+                    for record in archive["records"]
+                ],
+            }
+            for channel, archives in snapshot.get("Месячные архивы", {}).items()
+            for kind, archive in archives.items()
+        }
+        self.dlt_service = {
+            "dlt_channel_a_number": dlt.get("Серийный номер канала А"),
+            "dlt_channel_b_number": dlt.get("Серийный номер канала Б"),
+            "dlt_active_tariff_page": dlt.get("Активная страница"),
+            "dlt_switch_time_display": dlt.get("Время переключения"),
+        }
+        self.pending_page_switch = None
+        self.poll_interval_ms = MODBUS_DEFAULT_REQUEST_INTERVAL_MS
+        self.contract_dates = dlt.get("Расчётные даты", {}) or {}
+        for (channel, _), archive in self.archives.items():
+            self.contract_dates[channel.upper()] = {
+                "Контрактный день": archive["contract_day"],
+                "Контрактный час": archive["contract_hour"],
+            }
         self.serial = SimpleNamespace(close=lambda: None, is_open=True)
         sensitivity_register_scale = 100 if settings.get("Единица порогов") == "%" else 10
         self._words = {
@@ -46,6 +76,7 @@ class VirtualMeter:
             0xA011: int(settings["Десятичные знаки энергии на дисплее"]),
             0xA00B: int(snapshot.get("Дополнительные регистры", {})
                         .get("Знак действительных значений", {}).get("Слово регистра", 0)),
+            REG_TARIFF_PERIOD_COUNT: snapshot["Тарифное расписание"].get("Количество тарифных периодов", TARIFF_SCHEDULE_RECORD_COUNT),
         }
         tariff = snapshot["Тарифное расписание"]["Исходные регистры"]
         if not isinstance(tariff, list) or len(tariff) != TARIFF_SCHEDULE_RECORD_COUNT * 2:
@@ -107,12 +138,21 @@ class VirtualMeter:
             raise minimalmodbus.NoResponseError("Параметры виртуального подключения не совпадают.")
         return self
 
+    def current_time(self):
+        return self._clock + timedelta(seconds=int(monotonic() - self._clock_started))
+
+    def service_info(self):
+        if self.pending_page_switch and self.current_time() >= self.pending_page_switch:
+            self.dlt_service["dlt_active_tariff_page"] = 1
+            self.pending_page_switch = None
+        return self.dlt_service
+
     def read_registers(self, address, count, functioncode=3):
         if address == REG_TIME_START and count in (3, 4):
-            current_time = self._clock + timedelta(seconds=int(monotonic() - self._clock_started))
+            current_time = self.current_time()
             encoded = bytes.fromhex(current_time.strftime("%y%m%d%H%M%S"))
             words = [int.from_bytes(encoded[i:i + 2], "big") for i in (0, 2, 4)]
-            words.append(current_time.isoweekday())
+            words.append((self._weekday - 1 + (current_time.date() - self._clock.date()).days) % 7 + 1)
             return words[:count]
         return [self._words.get(address + index, 0) for index in range(count)]
 
@@ -124,8 +164,13 @@ class VirtualMeter:
         if address == REG_TIME_START:
             digits = b"".join(word.to_bytes(2, "big") for word in values[:3]).hex()
             self._clock = datetime.strptime("20" + digits, "%Y%m%d%H%M%S")
+            self._weekday = values[3] if len(values) >= 4 else self._clock.isoweekday()
             self._clock_started = monotonic()
         self._store(address, values)
+        if address == REG_LOCAL_ADDR and len(values) == 3:
+            self.slave = values[0]
+            self.baud = BAUD_VAL_FROM_CODE[values[1]]
+            self.parity = PARITY_VAL_TO_STR[values[2]]
         if address in (0xA007, 0xA009) and len(values) == 2:
             self._store(0x204C + (address - 0xA007), values)
             if address == 0xA007:

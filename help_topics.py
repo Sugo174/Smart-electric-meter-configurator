@@ -14,7 +14,7 @@ HELP_TOPICS = {
         ),
         (
             "Дата и время",
-            "Вкладка показывает время и дату счётчика. Нажмите «Настроить вручную» для ручного ввода или «Синхронизировать с ПК», чтобы записать время и дату компьютера.",
+            "Вкладка показывает дату, время и день недели счётчика. Нажмите «Настроить вручную» для ручного ввода или «Синхронизировать с ПК», чтобы записать время и дату компьютера.",
         ),
         (
             "Текущие значения",
@@ -23,8 +23,8 @@ HELP_TOPICS = {
         ),
         (
             "Настройки прибора",
-            "Здесь можно изменить максимальный ток, пороги чувствительности, постоянную импульсного выхода и разрядность энергии (0, 2 или 3 знака). Максимальный ток вводится целыми амперами. Импульсная постоянная задаётся отдельно для каждого доступного канала. Выбор значения в выпадающем списке запускает запись в прибор.\n\n"
-            "«Сохранить настройки» выгружает зашифрованный файл .emis после автоматического определения исполнения. Кнопка «Очистить» сбрасывает накопленные показания. Для этого требуются пароль и подтверждение.",
+            "Здесь можно изменить максимальный ток, пороги чувствительности, постоянную импульсного выхода и разрядность энергии (0, 2 или 3 знака). Максимальный ток вводится целыми амперами. Импульсная постоянная задаётся отдельно для каждого доступного канала. Выбор значения на переключателе запускает запись в прибор.\n\n"
+            "«Экспорт в файл» сохраняет зашифрованный снимок .emis с настройками, доступными показаниями, тарифами, архивами и сервисными данными. Кнопка «Очистить» сбрасывает накопленные показания. Для этого требуются пароль и подтверждение.",
         ),
         (
             "Тарифное расписание",
@@ -33,11 +33,11 @@ HELP_TOPICS = {
         ),
         (
             "Архивы",
-            "Вкладка пока пустая. Просмотр архивов ещё недоступен.",
+            "«Считать архивы» загружает закрытые месяцы по всем каналам. Можно смотреть накопленные показания и расход за период, а также экспортировать все считанные данные в Excel.",
         ),
         (
-            "Сервисное инфо",
-            "Вкладка показывает техническую версию ПО и дату его компиляции. Сведения читаются при подключении счётчика.",
+            "Сервис",
+            "Здесь отображаются технические сведения и регистры DL/T 645, включая серийные номера и активную страницу тарифного расписания.",
         ),
         (
             "Протокол поверки",
@@ -57,7 +57,7 @@ HELP_TOPICS = {
         ),
         (
             "Эмуляция счётчика",
-            "В меню настроек выберите «Подключить виртуальный счётчик» и откройте файл .emis. Сохранённые параметры появятся в обычных вкладках. COM-порт при эмуляции не используется, а изменения сохраняются только в памяти до отключения. Для показаний, которых нет в файле, отображается тире.",
+            "В меню настроек выберите «Подключить виртуальный счётчик» и откройте файл .emis. Сохранённые параметры появятся в обычных вкладках. COM-порт при эмуляции не используется, а изменения сохраняются только в памяти до отключения. Показания, энергия по тарифам и архивы отображаются по данным выгрузки. Для отсутствующих показаний отображается тире.",
         ),
         (
             "Обновления",
@@ -77,7 +77,7 @@ HELP_TOPICS = {
         ),
         (
             "Date and time",
-            "This tab displays the meter clock. Set it manually or synchronize it with the PC.",
+            "This tab shows the meter date, time, and day of the week. Set it manually or synchronize it with the PC.",
         ),
         (
             "Live readings",
@@ -86,8 +86,8 @@ HELP_TOPICS = {
         ),
         (
             "Device settings",
-            "Set maximum current, sensitivity thresholds, the pulse output constant, and energy decimal places (0, 2, or 3). Enter maximum current in whole amperes. Set the pulse constant for each available channel. Selecting a value from a settings list writes it to the meter.\n\n"
-            "Save settings exports an encrypted .emis file after automatic meter type detection. Clear resets accumulated energy readings and requires a password and confirmation.",
+            "Set maximum current, sensitivity thresholds, the pulse output constant, and energy decimal places (0, 2, or 3). Enter maximum current in whole amperes. Set the pulse constant for each available channel. Selecting an option on a switch writes it to the meter.\n\n"
+            "Export to file saves an encrypted .emis snapshot with settings, available readings, tariffs, archives, and service data. Clear resets accumulated energy readings and requires a password and confirmation.",
         ),
         (
             "Tariff schedule",
@@ -96,11 +96,11 @@ HELP_TOPICS = {
         ),
         (
             "Archives",
-            "This tab is currently empty. Archive viewing is not available yet.",
+            "Read archives loads closed months for all channels. Switch between cumulative readings and period usage, or export all loaded data to Excel.",
         ),
         (
-            "Service info",
-            "The tab shows the technical firmware version and build date. The app reads them when the meter connects.",
+            "Service",
+            "View technical details and DL/T 645 data, including serial numbers and the active tariff schedule page.",
         ),
         (
             "Verification report",
@@ -120,7 +120,7 @@ HELP_TOPICS = {
         ),
         (
             "Meter emulation",
-            "Select Connect virtual meter in the program settings menu and open an .emis file. Saved data appears in the normal tabs. No COM port is used. Changes are held in memory until you disconnect, and missing readings appear as dashes.",
+            "Select Connect virtual meter in the program settings menu and open an .emis file. Saved data appears in the normal tabs. No COM port is used. Changes are held in memory until you disconnect. Readings, tariff energy, and archives come from the snapshot. Missing readings appear as dashes.",
         ),
         (
             "Updates",
@@ -149,8 +149,8 @@ HELP_TOPICS = {
         ),
         (
             "电表设置",
-            "可设置最大电流、灵敏度阈值、脉冲输出常数和电能小数位数（0、2 或 3 位）。最大电流以整数安培输入。各可用通道可分别设置脉冲常数。从设置列表选择值后，程序会写入电表。\n\n"
-            "自动识别电表类型后，点击「保存设置」可导出加密的 .emis 文件。点击「清除」可重置累计电能读数，需要密码和确认。",
+            "可设置最大电流、灵敏度阈值、脉冲输出常数和电能小数位数（0、2 或 3 位）。最大电流以整数安培输入。各可用通道可分别设置脉冲常数。点击切换控件中的选项后，程序会写入电表。\n\n"
+            "导出到文件会保存加密的 .emis 文件，包含设置及可读取的测量值、费率、档案和服务数据。点击「清除」可重置累计电能读数，需要密码和确认。",
         ),
         (
             "费率时段表",
@@ -159,11 +159,11 @@ HELP_TOPICS = {
         ),
         (
             "档案",
-            "此选项卡暂为空白，尚不能查看档案。",
+            "读取所有通道已结算月份的档案。可切换累计读数与期间用量，并将全部已读取数据导出到 Excel。",
         ),
         (
-            "服务信息",
-            "此选项卡显示技术固件版本和编译日期。连接电表时会读取这些信息。",
+            "服务",
+            "查看技术信息、DL/T 645 序列号及当前费率表页码。",
         ),
         (
             "检定记录",
@@ -183,7 +183,7 @@ HELP_TOPICS = {
         ),
         (
             "电表仿真",
-            "在程序设置菜单中选择「连接虚拟电表」并打开 .emis 文件。保存的参数会显示在常规选项卡中。仿真不使用 COM 端口，修改仅保留在内存中，断开连接后丢弃。缺少的读数以破折号显示。",
+            "在程序设置菜单中选择「连接虚拟电表」并打开 .emis 文件。保存的参数会显示在常规选项卡中。仿真不使用 COM 端口，修改仅保留在内存中，断开连接后丢弃。测量值、分费率电能和档案来自导出文件。缺少的读数以破折号显示。",
         ),
         (
             "更新",
