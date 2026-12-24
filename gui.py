@@ -1,3 +1,4 @@
+# -*- coding: utf-8 -*-
 """
 Конфигуратор счётчика постоянной энергии СКВТ ЭМИС-ЭЛЕКТРА 977
 
@@ -30,6 +31,7 @@ import webbrowser
 # Сторонние библиотеки
 import sv_ttk  # Современная тема для tkinter
 from tkcalendar import Calendar
+from PIL import Image, ImageDraw, ImageTk
 
 # Локальные модули
 from constants import (
@@ -257,6 +259,7 @@ TRANSLATIONS = {
         "btn_change": "Изменить",
         "lbl_save_settings_file": "Сохранение параметров в файл",
         "btn_save_settings_file": "Сохранить настройки",
+        "btn_export_settings_file": "Экспорт в файл",
         "lbl_clear_energy": "Очистка показаний электроэнергии",
         "btn_clear_energy": "Очистить",
         "msg_export_type_required": "Выгрузка доступна после автоматического определения типа счётчика.",
@@ -556,6 +559,7 @@ TRANSLATIONS = {
         "btn_change": "Change",
         "lbl_save_settings_file": "Save settings to a file",
         "btn_save_settings_file": "Save settings",
+        "btn_export_settings_file": "Export to file",
         "lbl_clear_energy": "Clear energy readings",
         "btn_clear_energy": "Clear",
         "msg_export_type_required": "Export is available after automatic meter type detection.",
@@ -855,6 +859,7 @@ TRANSLATIONS = {
         "btn_change": "更改",
         "lbl_save_settings_file": "将参数保存到文件",
         "btn_save_settings_file": "保存设置",
+        "btn_export_settings_file": "导出到文件",
         "lbl_clear_energy": "清除电能读数",
         "btn_clear_energy": "清除",
         "msg_export_type_required": "自动识别电表类型后才能导出。",
@@ -1148,7 +1153,7 @@ def _create_power_supply_panel(parent, *, anchor="center"):
             output_raw = data["output_raw"]
             update_controls()
             voltage = f"{data['voltage_v']:.1f}"
-            editing_voltage = voltage_entry.focus_get() is voltage_entry
+            editing_voltage = _widget_has_focus(voltage_entry)
             if operation is set_power_supply_voltage or (
                 not editing_voltage
                 and voltage_entry.get() in ("", displayed_voltage)
@@ -1342,7 +1347,8 @@ def set_language(lang_code):
     dlt_serial_change_button.config(text=tr("btn_change"))
     for field, key in service_info_fields:
         service_info_captions[field].config(text=tr(key).rstrip(":：") + ":")
-    tariff_title.configure(text=tr("lbl_current_tariff").rstrip(":："))
+    tariff_title.configure(text=tr("lbl_current_tariff").rstrip(":：") + ":")
+    tariff_channel_caption.configure(text={"ru": "Канал:", "en": "Channel:", "zh": "通道："}.get(current_language, "Канал:"))
     tariff_schedule_title.configure(text=tr("lbl_current_tariff_schedule"))
     tariff_schedule_headings["tariff"].configure(text=tr("tariff_energy_tariff"))
     tariff_schedule_headings["start"].configure(text=tr("lbl_tariff_start_time"))
@@ -1389,6 +1395,7 @@ def set_language(lang_code):
         for key, label in meter_status_captions.items():
             label.config(text=tr(key).rstrip(":：") + ":")
         lbl_address.config(text=tr("lbl_address").rstrip(":：") + ":")
+        address_change_button.config(text=tr("btn_change"))
         lbl_baud.config(text=tr("lbl_baud").rstrip(":：") + ":")
         lbl_parity.config(text=tr("lbl_parity").rstrip(":：") + ":")
         write_btn.config(text=tr("btn_write"))
@@ -1479,6 +1486,7 @@ settings_max_i_a_label = None
 settings_max_i_b_label = None
 settings_sens_v_label = None
 settings_sens_i_label = None
+settings_sens_equivalent_labels = {}
 settings_decimal_combo = None
 settings_sign_combos = {}
 settings_action_buttons = []
@@ -1669,10 +1677,10 @@ def set_buttons_state(state):
     for button in (*info_action_buttons, *settings_action_buttons):
         button.config(state=state)
     if settings_decimal_combo is not None:
-        settings_decimal_combo.config(state="readonly" if state == "normal" else "disabled")
+        settings_decimal_combo.configure(state="readonly" if state == "normal" and settings_decimal_combo.get() else "disabled")
     if state == "disabled":
         for combo in settings_pulse_combos.values():
-            combo.config(state="disabled")
+            combo.configure(state="disabled")
 
 
 def start_time_reader() -> bool:
@@ -1954,7 +1962,7 @@ def _refresh_active_tariff():
     except (TypeError, ValueError):
         meter_time = None
     tariff = get_tariff_at_time(latest_tariff_periods, meter_time) if conn else None
-    active_tariff_label.configure(text="—" if tariff is None else str(tariff))
+    active_tariff_label.configure(text="—" if tariff is None else f"Т{tariff}" if current_language == "ru" else f"T{tariff}")
 
 
 def _show_meter_time(value):
@@ -2413,7 +2421,7 @@ def _ask_verification_header(parent, info, nominals):
         variable.trace_add("write", refresh_next_button)
         field_variables.append(variable)
     refresh_next_button()
-    ttk.Button(buttons, text="Отмена", command=window.destroy).pack(side="left")
+    ttk.Button(buttons, text="Отмена", command=window.destroy, style="Emis.Danger.TButton").pack(side="left")
     window.bind("<Escape>", lambda _event: window.destroy())
 
     window.update_idletasks()
@@ -2429,10 +2437,11 @@ def _ask_verification_header(parent, info, nominals):
 def _confirm_protocol_export(
     parent, heading="Сформировать протокол",
     message="Все данные проверены. Сформировать протокол?",
+    title="Поверка",
 ):
     dialog = tk.Toplevel(parent, background=emis_background)
     dialog.withdraw()
-    dialog.title("Поверка")
+    dialog.title(tr("app_name") if title == heading else title)
     dialog.transient(parent)
     dialog.resizable(False, False)
 
@@ -3077,6 +3086,14 @@ def _refresh_electrical_values(params):
             label.config(text=f"{value:.{decimals}f} {tr(unit)}")
 
 
+def _widget_has_focus(widget):
+    """Check focus without resolving Tk's transient popdown widgets in Python."""
+    try:
+        return str(widget.tk.call("focus")) == str(widget)
+    except tk.TclError:
+        return False
+
+
 def _draw_tariff_energy_switch():
     canvas = tariff_energy_switch
     canvas.delete("all")
@@ -3090,7 +3107,7 @@ def _draw_tariff_energy_switch():
             smooth=True, splinesteps=16, fill=fill, outline=outline,
         )
 
-    focused = canvas.focus_get() == canvas
+    focused = _widget_has_focus(canvas)
     rounded_rect(1, 1, 219, 38, 8, "#E0F7ED", "#007A5E" if focused else "#9DE4C0")
     selected = tariff_energy_channel.get()
     active_x = 4 if selected == "ch1" else 111
@@ -3119,10 +3136,12 @@ def _refresh_tariff_energy():
     dual = device_type == "dual"
     if dual:
         if not tariff_energy_switch.winfo_manager():
-            tariff_energy_switch.pack(after=tariff_energy_table, pady=(10, 0))
+            tariff_channel_caption.pack(side="left", padx=(0, 6))
+            tariff_energy_switch.pack(side="left")
         _draw_tariff_energy_switch()
     else:
         tariff_energy_switch.pack_forget()
+        tariff_channel_caption.pack_forget()
         tariff_energy_channel.set("ch1")
 
     snapshot_connection, snapshot = tariff_energy_snapshot
@@ -3293,7 +3312,7 @@ def _show_emis_notice(title, message, *, parent=None, wait=False, action=None, s
     parent = root if parent is None else parent
     dialog = tk.Toplevel(parent, background=emis_background)
     dialog.withdraw()
-    dialog.title(title)
+    dialog.title(tr("tab_connection") if title == tr("dlg_connected") else tr("app_name"))
     if not standalone:
         dialog.transient(parent)
     dialog.resizable(False, False)
@@ -3397,7 +3416,7 @@ def _choose_meter_type(reason):
             frame, text=label, command=lambda value=meter_type: select(value),
             style="Emis.Primary.TButton", width=18,
         ).pack()
-    cancel_button = ttk.Button(card, text=tr("dlg_cancel"), command=dialog.destroy)
+    cancel_button = ttk.Button(card, text=tr("dlg_cancel"), command=dialog.destroy, style="Emis.Danger.TButton")
     cancel_button.pack(anchor="e", pady=(12, 0))
     dialog.bind("<Escape>", lambda _event: dialog.destroy())
     dialog.update_idletasks()
@@ -3615,6 +3634,7 @@ def connect_scan(*, automatic=False):
         search_window_ref,
         text=tr("dlg_cancel"),
         command=cancel_scan,
+        style="Emis.Danger.TButton",
         width=12,
     )
     cancel_button.pack(pady=(0, 15))
@@ -3795,7 +3815,7 @@ def write_settings():
             addr_var.set(str(conn["slave"]))
             speed_var.set(str(conn["baud"]))
             parity_var.set(conn["parity"])
-            parity_combo.set(conn["parity"])
+            parity_var.set(conn["parity"])
 
             _show_emis_notice(
                 tr("dlg_write_error"),
@@ -3815,7 +3835,7 @@ def write_settings():
         addr_var.set(str(conn["slave"]))
         speed_var.set(str(conn["baud"]))
         parity_var.set(conn["parity"])
-        parity_combo.set(conn["parity"])
+        parity_var.set(conn["parity"])
 
         # Короткая защита перед первым фоновым чтением.
         post_write_cooldown_until = time.time() + 1.0
@@ -3967,7 +3987,7 @@ def open_time_settings():
             root.update_idletasks()
 
             wait_win = tk.Toplevel(win, background=emis_background)
-            wait_win.title(tr("dlg_time_settings"))
+            wait_win.title(tr("app_name"))
             wait_win.resizable(False, False)
             wait_win.transient(win)
             wait_win.grab_set()
@@ -3976,7 +3996,7 @@ def open_time_settings():
 
             card = ttk.Frame(wait_win, style="Emis.Card.TFrame", padding=(18, 14))
             card.pack(padx=12, pady=12, fill="both", expand=True)
-            ttk.Label(card, text=wait_win.title(), style="Emis.Heading.TLabel").pack(anchor="w")
+            ttk.Label(card, text=tr("dlg_time_settings"), style="Emis.Heading.TLabel").pack(anchor="w")
             ttk.Label(card, text=tr("dlg_time_writing"), justify="left").pack(anchor="w", pady=(8, 0))
 
             wait_win.update_idletasks()
@@ -4078,7 +4098,7 @@ def open_time_settings():
 
     btn_frame = tk.Frame(win)
     btn_frame.pack(pady=10)
-    ttk.Button(btn_frame, text=tr("dlg_cancel"), command=on_cancel, width=10).pack(side="left", padx=5)
+    ttk.Button(btn_frame, text=tr("dlg_cancel"), command=on_cancel, width=10, style="Emis.Danger.TButton").pack(side="left", padx=5)
     ttk.Button(btn_frame, text=tr("dlg_apply"), command=apply_time, style="Emis.Primary.TButton").pack(side="left", padx=5)
 
 
@@ -4206,7 +4226,7 @@ def _prompt_password():
 
     btn_frame = tk.Frame(win)
     btn_frame.pack(pady=10)
-    ttk.Button(btn_frame, text=tr("dlg_cancel"), command=on_cancel, width=10).pack(side="left", padx=5)
+    ttk.Button(btn_frame, text=tr("dlg_cancel"), command=on_cancel, width=10, style="Emis.Danger.TButton").pack(side="left", padx=5)
     ttk.Button(btn_frame, text="OK", command=on_ok, style="Emis.Primary.TButton").pack(side="left", padx=5)
 
     win.update_idletasks()
@@ -4231,7 +4251,7 @@ def _open_emis_export():
 
     window = tk.Toplevel(root, background=emis_background)
     window.withdraw()
-    window.title(title)
+    window.title(tr("app_name"))
     window.transient(root)
     width, height = 680, 480
     x = root.winfo_rootx() + (root.winfo_width() - width) // 2
@@ -4346,10 +4366,8 @@ def _open_emis_export():
 
         if children is not None:
             expanded[row] = True
-            arrow = tk.Button(
-                caption, text="▼", foreground="#00664D", activeforeground="#00664D",
-                background=emis_surface, activebackground="#DDF3EB", cursor="hand2",
-                relief="flat", borderwidth=0, padx=3, pady=0,
+            arrow = ttk.Button(
+                caption, text="▼", width=2, cursor="hand2",
                 command=lambda: toggle_group(row, arrow),
             )
             arrow.pack(side="left", anchor="n", padx=(0, 4))
@@ -4640,11 +4658,20 @@ def _create_measurement_controls(parent):
         parent,
         text=tr("measurement_protocol"),
         command=_open_verification,
-        style="Emis.Primary.TButton",
+        style="Emis.BackgroundPrimary.TButton",
         state="disabled",
     )
     measurement_protocol_button.pack(pady=(4, 0))
     _refresh_measurement_controls()
+
+
+def _centered_parameter_caption(parent, text, row, *, column=0, columnspan=1, pady=4, wraplength=0):
+    frame = ttk.Frame(parent)
+    frame.grid(row=row, column=column, columnspan=columnspan, sticky="e", padx=(0, 8), pady=pady)
+    label = ttk.Label(frame, text=text.rstrip(":："), justify="right", foreground="#53645F", wraplength=wraplength)
+    label.pack(side="left", anchor="center")
+    ttk.Label(frame, text=":", foreground="#53645F").pack(side="left", anchor="center")
+    return label
 
 
 def create_parameters_tab():
@@ -4691,9 +4718,7 @@ def create_parameters_tab():
             )
             row += 1
             for key in keys:
-                ttk.Label(card, text=tr(key).rstrip(":：") + ":", foreground="#53645F", justify="right").grid(
-                    row=row, column=0, sticky="e", padx=(0, 8), pady=3
-                )
+                _centered_parameter_caption(card, tr(key), row, pady=3)
                 value = ttk.Label(card, text=tr("status_disconnected"), font=("Consolas", 11), foreground=emis_text)
                 value.grid(row=row, column=1, sticky="w", pady=3)
                 labels.append(value)
@@ -4818,7 +4843,7 @@ def _export_device_settings():
 def create_settings_tab():
     """Создаёт вкладку «Настройки прибора»."""
     global settings_max_i_a_label, settings_max_i_b_label
-    global settings_sens_v_label, settings_sens_i_label
+    global settings_sens_v_label, settings_sens_i_label, settings_sens_equivalent_labels
     global settings_decimal_combo
     global settings_pulse_combos, settings_sign_combos
 
@@ -4834,27 +4859,39 @@ def create_settings_tab():
     center_block.pack(pady=20)
     grid_frame = ttk.Frame(center_block)
     grid_frame.pack()
+    grid_frame.grid_columnconfigure(0, minsize=180, weight=0)
+    grid_frame.grid_columnconfigure(1, minsize=220, weight=0)
+    grid_frame.grid_columnconfigure(2, minsize=70, weight=0)
     ttk.Label(grid_frame, text=tr("tab_settings"), style="Emis.Heading.TLabel").grid(
         row=0, column=0, columnspan=3, pady=(0, 8)
     )
 
     def add_caption(row, key):
-        ttk.Label(
-            grid_frame, text=tr(key).rstrip(":：") + ":", justify="right",
-            foreground="#53645F", wraplength=180,
-        ).grid(row=row, column=0, sticky="e", padx=(0, 8), pady=4)
+        _centered_parameter_caption(grid_frame, tr(key), row, wraplength=180)
 
-    def add_editable_row(row, key, command):
+    settings_sens_equivalent_labels = {}
+
+    def add_editable_row(row, key, command, quantity=None):
         add_caption(row, key)
+        value_parent = ttk.Frame(grid_frame, width=220)
+        value_parent.grid(row=row, column=1, sticky="ew", pady=4)
+        value_parent.grid_columnconfigure(0, weight=1)
         value = ttk.Label(
-            grid_frame, text=tr("status_disconnected"), font=("Consolas", 11),
-            foreground=emis_text, width=-12, anchor="w",
+            value_parent, text=tr("status_disconnected"), font=("Consolas", 11),
+            foreground=emis_text, anchor="center", justify="center",
         )
-        value.grid(row=row, column=1, sticky="w", pady=4)
-        button = ttk.Button(
-            grid_frame, text=tr("btn_change"), command=command, width=10, state=control_state,
+        if quantity:
+            value.grid(row=0, column=0, sticky="ew")
+            equivalent = ttk.Label(value_parent, foreground="#53645F", anchor="center", justify="center", wraplength=176)
+            equivalent.grid(row=1, column=0, sticky="ew")
+            settings_sens_equivalent_labels[quantity] = equivalent
+        else:
+            value.grid(row=0, column=0, sticky="ew")
+        button = EmisRoundedButton(
+            value_parent, text=tr("btn_change"), command=command,
+            width=112, height=36, primary=False, state=control_state,
         )
-        button.grid(row=row, column=2, sticky="w", pady=4, padx=(10, 0))
+        button.grid(row=0, column=1, rowspan=2 if quantity else 1, sticky="e", padx=(8, 0))
         settings_action_buttons.append(button)
         return value
 
@@ -4867,36 +4904,37 @@ def create_settings_tab():
         settings_max_i_b_label = add_editable_row(2, "lbl_max_current_b", _on_change_max_current_b)
 
     sensitivity_row = 3 if dual else 2
-    settings_sens_v_label = add_editable_row(sensitivity_row, "lbl_sens_voltage", _on_change_sens_voltage)
-    settings_sens_i_label = add_editable_row(sensitivity_row + 1, "lbl_sens_current", _on_change_sens_current)
-    add_caption(sensitivity_row + 2, "lbl_decimal")
-    settings_decimal_combo = ttk.Combobox(
-        grid_frame,
-        values=tuple(str(value) for value in ENERGY_DECIMAL_PLACES),
-        state="readonly" if control_state == "normal" else "disabled",
-        width=8,
-    )
-    settings_decimal_combo.grid(row=sensitivity_row + 2, column=1, sticky="w", pady=4)
-    settings_decimal_combo.bind('<<ComboboxSelected>>', _on_change_decimal_places)
+    settings_sens_v_label = add_editable_row(sensitivity_row, "lbl_sens_voltage", _on_change_sens_voltage, "voltage")
+    settings_sens_i_label = add_editable_row(sensitivity_row + 1, "lbl_sens_current", _on_change_sens_current, "current")
+    # Keep sign switches above the pulse dropdowns: native combobox popups open
+    # downward and otherwise can cover these controls, especially for channel B.
+    settings_sign_combos = {}
+    for bit, key in enumerate(("lbl_voltage_sign", "lbl_current_sign")):
+        row = sensitivity_row + 2 + bit
+        add_caption(row, key)
+        combo = EmisSegmentSwitch(grid_frame, 220, (tr("sign_signed"), tr("sign_unsigned")))
+        combo.set("")
+        combo.configure(state="disabled")
+        combo.grid(row=row, column=1, sticky="w", pady=4)
+        combo.bind("<<ComboboxSelected>>", lambda event, selected_bit=bit: _on_change_measurement_sign(selected_bit))
+        settings_sign_combos[bit] = combo
 
     # Постоянная импульсного выхода: один или два канала.
     settings_pulse_combos = {}
-
     channels = [("a", "lbl_pulse_constant_ch1" if dual else "lbl_pulse_constant_single")]
-    if device_type == "dual":
+    if dual:
         channels.append(("b", "lbl_pulse_constant_ch2"))
 
-    for row, (channel, label_key) in enumerate(channels, start=sensitivity_row + 3):
+    for row, (channel, label_key) in enumerate(channels, start=sensitivity_row + 4):
         add_caption(row, label_key)
-
         pulse_value = ttk.Frame(grid_frame)
-        pulse_value.grid(row=row, column=1, columnspan=2, sticky="w", pady=4)
-        combo = ttk.Combobox(
+        pulse_value.grid(row=row, column=1, sticky="w", pady=4)
+        combo = PulseConstantSwitch(
             pulse_value,
-            values=[str(value) for value in PULSE_CONSTANT_VALUES],
-            state="disabled",
-            width=8,
+            width=220,
+            values=tuple(str(value) for value in PULSE_CONSTANT_VALUES),
         )
+        combo.configure(state="disabled")
         combo.pack(side="left")
         settings_pulse_combos[channel] = combo
         combo.bind(
@@ -4904,36 +4942,35 @@ def create_settings_tab():
             lambda event, selected_channel=channel:
                 _on_change_pulse_constant(selected_channel),
         )
-
-        ttk.Label(pulse_value, text=tr("unit_imp_kwh")).pack(side="left", padx=(6, 0))
-
-    settings_sign_combos = {}
-    for bit, key in enumerate(("lbl_voltage_sign", "lbl_current_sign")):
-        row = sensitivity_row + 3 + len(channels) + bit
-        add_caption(row, key)
-        combo = ttk.Combobox(
-            grid_frame, values=(tr("sign_signed"), tr("sign_unsigned")),
-            width=13, state="disabled",
+        ttk.Label(grid_frame, text=tr("unit_imp_kwh")).grid(
+            row=row, column=2, sticky="w", pady=4, padx=(10, 0),
         )
-        combo.grid(row=row, column=1, columnspan=2, sticky="w", pady=4)
-        combo.bind("<<ComboboxSelected>>", lambda event, selected_bit=bit: _on_change_measurement_sign(selected_bit))
-        settings_sign_combos[bit] = combo
+
+    decimal_row = sensitivity_row + 4 + len(channels)
+    add_caption(decimal_row, "lbl_decimal")
+    settings_decimal_combo = EmisSegmentSwitch(grid_frame, 220, tuple(str(value) for value in ENERGY_DECIMAL_PLACES))
+    settings_decimal_combo.set("")
+    settings_decimal_combo.configure(state="disabled")
+    settings_decimal_combo.grid(row=decimal_row, column=1, sticky="w", pady=4)
+    settings_decimal_combo.bind('<<ComboboxSelected>>', _on_change_decimal_places)
 
     ttk.Separator(center_block).pack(fill="x", pady=12)
     actions = ttk.Frame(center_block)
     actions.pack()
-    actions.columnconfigure(0, weight=1)
-    for row, (caption, text, command) in enumerate((
-        ("lbl_save_settings_file", "btn_save_settings_file", _export_device_settings),
-        ("lbl_clear_energy", "btn_clear_energy", clear_energy_values),
+    actions.grid_columnconfigure(0, minsize=180, weight=0)
+    actions.grid_columnconfigure(1, minsize=108, weight=0)
+    actions.grid_columnconfigure(2, minsize=112, weight=0)
+    actions.grid_columnconfigure(3, minsize=70, weight=0)
+    for row, (caption, text, command, primary, danger) in enumerate((
+        ("lbl_save_settings_file", "btn_export_settings_file", _export_device_settings, True, False),
+        ("lbl_clear_energy", "btn_clear_energy", clear_energy_values, False, True),
     )):
-        ttk.Label(actions, text=tr(caption).rstrip(":：") + ":", foreground="#53645F", justify="right").grid(
-            row=row, column=0, sticky="e", padx=(0, 8), pady=4
+        _centered_parameter_caption(actions, tr(caption), row, column=0, columnspan=2)
+        button = EmisRoundedButton(
+            actions, text=tr(text), command=command, width=112, height=36,
+            primary=primary, danger=danger, state=control_state,
         )
-        button = ttk.Button(
-            actions, text=tr(text), command=command, style="Emis.Primary.TButton", state=control_state,
-        )
-        button.grid(row=row, column=1, sticky="ew", pady=4)
+        button.grid(row=row, column=2, sticky="ew", pady=4)
         settings_action_buttons.append(button)
 
 
@@ -4961,9 +4998,7 @@ def create_info_tab():
     value_width = -17
 
     def add_row(row, key):
-        ttk.Label(grid_frame, text=tr(key).rstrip(":：") + ":", justify="right", foreground="#53645F").grid(
-            row=row, column=0, sticky="e", padx=(0, 8), pady=4
-        )
+        _centered_parameter_caption(grid_frame, tr(key), row)
         value = ttk.Label(grid_frame, text=tr("status_disconnected"), font=("Consolas", 11), foreground=emis_text, width=value_width, anchor="w")
         value.grid(row=row, column=1, sticky="w", pady=4)
         return value
@@ -5056,10 +5091,10 @@ def _threshold_equivalent(settings, quantity, percent):
     return " / ".join(values)
 
 
-def _threshold_display(settings, quantity):
+def _update_threshold_labels(settings, quantity, label):
     percent = settings[f"sens_{quantity}"]
-    equivalent = _threshold_equivalent(settings, quantity, percent)
-    return f"{percent:.2f} {tr('unit_percent')} ({equivalent})"
+    label.configure(text=f"{percent:.2f} {tr('unit_percent')}")
+    settings_sens_equivalent_labels[quantity].configure(text=f"({_threshold_equivalent(settings, quantity, percent)})")
 
 
 def _check_settings_queue():
@@ -5135,6 +5170,8 @@ def _check_settings_queue():
                 if settings_max_i_b_label: settings_max_i_b_label.config(text=tr("status_disconnected"))
                 if settings_sens_v_label: settings_sens_v_label.config(text=tr("status_disconnected"))
                 if settings_sens_i_label: settings_sens_i_label.config(text=tr("status_disconnected"))
+                for label in settings_sens_equivalent_labels.values():
+                    label.configure(text="")
             else:
                 if settings_max_i_a_label: settings_max_i_a_label.config(text=f"{settings['max_current_a']:.0f} {tr('unit_a')}")
                 if settings_max_i_b_label:
@@ -5143,14 +5180,16 @@ def _check_settings_queue():
                     else:
                         settings_max_i_b_label.config(text=tr("status_disconnected"))
                 if settings_sens_v_label:
-                    settings_sens_v_label.config(text=_threshold_display(settings, "voltage"))
+                    _update_threshold_labels(settings, "voltage", settings_sens_v_label)
                 if settings_sens_i_label:
-                    settings_sens_i_label.config(text=_threshold_display(settings, "current"))
+                    _update_threshold_labels(settings, "current", settings_sens_i_label)
 
                 # Безопасное обновление Combobox (избегаем ошибки 'popdown')
                 try:
-                    if settings_decimal_combo and settings_decimal_combo.focus_get() != settings_decimal_combo:
-                        settings_decimal_combo.set(str(settings['decimal_places']))
+                    if settings_decimal_combo:
+                        places = settings.get('decimal_places')
+                        settings_decimal_combo.set(str(places))
+                        settings_decimal_combo.configure(state="readonly" if conn and not settings_dialog_open and not operation_in_progress and places in ENERGY_DECIMAL_PLACES else "disabled")
                 except Exception:
                     # Если фокус не удалось определить (например, при пересоздании), пропускаем обновление
                     pass
@@ -5320,7 +5359,7 @@ def _show_numeric_input_dialog(title, prompt, current_value, write_func=None):
 
     btn_frame = tk.Frame(dialog)
     btn_frame.pack(pady=15)
-    ttk.Button(btn_frame, text=tr("dlg_cancel"), command=on_cancel, width=10).pack(side="left", padx=5)
+    ttk.Button(btn_frame, text=tr("dlg_cancel"), command=on_cancel, width=10, style="Emis.Danger.TButton").pack(side="left", padx=5)
     ttk.Button(btn_frame, text=tr("dlg_apply"), command=on_ok, style="Emis.Primary.TButton").pack(side="left", padx=5)
 
     dialog.update_idletasks()
@@ -5335,7 +5374,7 @@ def _show_confirm_dialog(title, message, *, parent=None):
     confirmed = False
     win = tk.Toplevel(parent, background=emis_background)
     win.withdraw()
-    win.title(title)
+    win.title(tr("app_name"))
     win.transient(parent)
     win.resizable(False, False)
 
@@ -5445,7 +5484,7 @@ def _on_change_max_current_a():
 
     entry.bind('<Return>', lambda e: on_ok())
     btn_frame = tk.Frame(dialog); btn_frame.pack(pady=15)
-    ttk.Button(btn_frame, text=tr("dlg_cancel"), command=on_cancel, width=10).pack(side="left", padx=5)
+    ttk.Button(btn_frame, text=tr("dlg_cancel"), command=on_cancel, width=10, style="Emis.Danger.TButton").pack(side="left", padx=5)
     ttk.Button(btn_frame, text=tr("dlg_apply"), command=on_ok, style="Emis.Primary.TButton").pack(side="left", padx=5)
     dialog.update_idletasks()
     dialog.geometry(f"+{root.winfo_rootx() + (root.winfo_width() - dialog.winfo_width()) // 2}+{root.winfo_rooty() + (root.winfo_height() - dialog.winfo_height()) // 2}")
@@ -5528,7 +5567,7 @@ def _on_change_max_current_b():
 
     btn_frame = tk.Frame(dialog)
     btn_frame.pack(pady=15)
-    ttk.Button(btn_frame, text=tr("dlg_cancel"), command=on_cancel, width=10).pack(side="left", padx=5)
+    ttk.Button(btn_frame, text=tr("dlg_cancel"), command=on_cancel, width=10, style="Emis.Danger.TButton").pack(side="left", padx=5)
     ttk.Button(btn_frame, text=tr("dlg_apply"), command=on_ok, style="Emis.Primary.TButton").pack(side="left", padx=5)
 
     dialog.update_idletasks()
@@ -5617,7 +5656,7 @@ def _on_change_sens_voltage():
 
     btn_frame = tk.Frame(dialog)
     btn_frame.pack(pady=15)
-    ttk.Button(btn_frame, text=tr("dlg_cancel"), command=on_cancel, width=10).pack(side="left", padx=5)
+    ttk.Button(btn_frame, text=tr("dlg_cancel"), command=on_cancel, width=10, style="Emis.Danger.TButton").pack(side="left", padx=5)
     ttk.Button(btn_frame, text=tr("dlg_apply"), command=on_ok, style="Emis.Primary.TButton").pack(side="left", padx=5)
 
     dialog.update_idletasks()
@@ -5706,7 +5745,7 @@ def _on_change_sens_current():
 
     btn_frame = tk.Frame(dialog)
     btn_frame.pack(pady=15)
-    ttk.Button(btn_frame, text=tr("dlg_cancel"), command=on_cancel, width=10).pack(side="left", padx=5)
+    ttk.Button(btn_frame, text=tr("dlg_cancel"), command=on_cancel, width=10, style="Emis.Danger.TButton").pack(side="left", padx=5)
     ttk.Button(btn_frame, text=tr("dlg_apply"), command=on_ok, style="Emis.Primary.TButton").pack(side="left", padx=5)
 
     dialog.update_idletasks()
@@ -5849,7 +5888,7 @@ def _on_change_device_info(field, label_key, value_label):
     buttons.pack(pady=(10, 15))
 
     cancel_button = ttk.Button(
-        buttons, text=tr("dlg_cancel"), command=close_dialog,
+        buttons, text=tr("dlg_cancel"), command=close_dialog, style="Emis.Danger.TButton",
     )
     cancel_button.pack(side="left", padx=5)
 
@@ -5977,6 +6016,7 @@ def _show_device_info_autofill_dialog():
         buttons,
         text=tr("dlg_cancel"),
         command=close_dialog,
+        style="Emis.Danger.TButton",
     )
     cancel_button.pack(side="left", padx=5)
 
@@ -6202,6 +6242,9 @@ def _on_change_pulse_constant(channel):
     selected_type = device_type
     settings_dialog_open = True
     operation_in_progress = True
+    previous_cursor = root.cget("cursor")
+    root.tk.call("tk", "busy", "hold", root._w, "-cursor", "watch")
+    root.update_idletasks()
 
     for field in settings_pulse_combos.values():
         field.configure(state="disabled")
@@ -6212,6 +6255,8 @@ def _on_change_pulse_constant(channel):
 
         settings_dialog_open = False
         operation_in_progress = False
+        root.tk.call("tk", "busy", "forget", root._w)
+        root.config(cursor=previous_cursor)
 
         # Убираем выбранное значение до подтверждения чтением.
         for field in settings_pulse_combos.values():
@@ -6281,69 +6326,129 @@ def _on_change_pulse_constant(channel):
     threading.Thread(target=worker, daemon=True).start()
 
 
+def _write_settings_value_async(write_action, rollback):
+    """Writes one settings value off the UI thread and refreshes it from the meter."""
+    global settings_dialog_open, operation_in_progress
+
+    if not conn or settings_dialog_open or operation_in_progress:
+        return False
+
+    connection = conn.copy()
+    selected_type = device_type
+    settings_dialog_open = True
+    operation_in_progress = True
+    previous_cursor = root.cget("cursor")
+    root.tk.call("tk", "busy", "hold", root._w, "-cursor", "watch")
+    root.update_idletasks()
+    controls = list(settings_sign_combos.values()) + list(settings_pulse_combos.values())
+    if settings_decimal_combo is not None:
+        controls.append(settings_decimal_combo)
+    for control in controls:
+        control.configure(state="disabled")
+
+    def finish(success, message, settings, stopped):
+        global settings_dialog_open, operation_in_progress
+        settings_dialog_open = False
+        operation_in_progress = False
+        root.tk.call("tk", "busy", "forget", root._w)
+        root.config(cursor=previous_cursor)
+
+        same_connection = conn == connection and device_type == selected_type
+        if same_connection:
+            if settings is not None:
+                settings_update_queue.put(settings)
+            else:
+                rollback()
+                if latest_verification_settings is not None:
+                    settings_update_queue.put(latest_verification_settings)
+            root.after(0, _check_settings_queue)
+            if stopped:
+                start_time_reader()
+        if not success:
+            _show_modal_notice(
+                tr("dlg_write_error"), message, wait=True,
+            )
+
+    def worker():
+        stopped = False
+        success = False
+        message = ""
+        settings = None
+        try:
+            stopped = stop_time_reader()
+            if not stopped:
+                message = tr("dlg_poll_stop_pending")
+            elif conn != connection or device_type != selected_type:
+                message = "Подключение к прибору изменилось."
+            else:
+                success, message = write_action(connection)
+                if success:
+                    read_ok, read_result = read_device_settings_params(
+                        connection["port"], connection["slave"], connection["baud"],
+                        connection["parity"], selected_type,
+                    )
+                    if read_ok:
+                        settings = read_result
+                    else:
+                        success = False
+                        message = "Запись выполнена, но перечитать настройки не удалось: " + str(read_result)
+        except Exception as error:
+            success = False
+            message = str(error)
+        finally:
+            root.after(0, finish, success, message, settings, stopped)
+
+    threading.Thread(target=worker, daemon=True).start()
+    return True
+
+
 def _on_change_measurement_sign(bit):
-    global settings_dialog_open
     combo = settings_sign_combos[bit]
     previous = (latest_verification_settings or {}).get("sign_word")
-    if previous is None or settings_dialog_open or not conn:
-        return
     selected = combo.current()
-    if selected not in (0, 1):
+    if previous is None or selected not in (0, 1):
         return
-    settings_dialog_open = True
-    stopped = stop_time_reader()
-    try:
-        if not stopped:
-            _show_emis_notice(tr("dlg_warning"), tr("dlg_poll_stop_pending"), wait=True)
-            combo.current(int(bool(previous & (1 << bit))))
-            return
-        success, result = write_measurement_sign(conn["port"], conn["slave"], conn["baud"], conn["parity"], bit, bool(selected))
-        if success:
-            settings = dict(latest_verification_settings)
-            settings["sign_word"] = result
-            settings_update_queue.put(settings)
-        else:
-            combo.current(int(bool(previous & (1 << bit))))
-            _show_emis_notice(tr("dlg_write_error"), str(result), wait=True)
-    finally:
-        settings_dialog_open = False
-        start_time_reader()
+
+    def rollback():
+        combo.current(int(bool(previous & (1 << bit))))
+
+    def write(connection):
+        return write_measurement_sign(
+            connection["port"], connection["slave"], connection["baud"],
+            connection["parity"], bit, bool(selected),
+        )
+
+    if not _write_settings_value_async(write, rollback):
+        rollback()
 
 
 def _on_change_decimal_places(event=None):
-    global settings_dialog_open
     previous_places = (latest_verification_settings or {}).get("decimal_places")
-    previous_selection = (
-        str(previous_places) if previous_places in ENERGY_DECIMAL_PLACES else ""
-    )
+    previous_selection = str(previous_places) if previous_places in ENERGY_DECIMAL_PLACES else ""
     if not conn:
         _show_emis_notice(tr("dlg_warning"), tr("dlg_no_connection"), wait=True)
         settings_decimal_combo.set(previous_selection)
         return
-    if settings_dialog_open:
-        return
-    settings_dialog_open = True
-
-    # Останавливаем поток перед записью
-    stop_time_reader()
-    time.sleep(0.3)
-
     try:
         value = int(settings_decimal_combo.get())
-        success, msg = write_decimal_places(conn["port"], conn["slave"], conn["baud"], conn["parity"], value)
-        if success:
-            _, new_settings = read_device_settings_params(conn["port"], conn["slave"], conn["baud"], conn["parity"], device_type)
-            settings_update_queue.put(new_settings)
-            root.after(0, _check_settings_queue)
-        else:
-            _show_modal_notice(tr("dlg_write_error"), msg)
-            settings_decimal_combo.set(previous_selection) # Сброс при ошибке
-    except Exception as e:
-        _show_modal_notice(tr("dlg_input_error"), str(e))
+    except (TypeError, ValueError):
         settings_decimal_combo.set(previous_selection)
-    finally:
-        settings_dialog_open = False
-        start_time_reader() # Запускаем поток обратно
+        return
+    if value not in ENERGY_DECIMAL_PLACES:
+        settings_decimal_combo.set(previous_selection)
+        return
+
+    def rollback():
+        settings_decimal_combo.set(previous_selection)
+
+    def write(connection):
+        return write_decimal_places(
+            connection["port"], connection["slave"], connection["baud"],
+            connection["parity"], value,
+        )
+
+    if not _write_settings_value_async(write, rollback):
+        rollback()
 
 
 def show_tariff_schedule_dialog():
@@ -6388,7 +6493,7 @@ def show_tariff_schedule_dialog():
     periods = result or [(0, 0, 1)]
 
     dialog = tk.Toplevel(root)
-    dialog.title(tr("dlg_tariff_schedule"))
+    dialog.title(tr("tab_tariff"))
     dialog.resizable(False, False)
     dialog.grab_set()
 
@@ -6422,11 +6527,34 @@ def show_tariff_schedule_dialog():
     schedule_hint = ttk.Label(hint_frame, font=hint_font, wraplength=260, justify="left")
     schedule_hint.pack(side="left", anchor="n")
 
-    table_frame = tk.Frame(dialog)
-    table_frame.pack(
-        padx=20,
-        pady=(0, 10),
-    )
+    table_frame = ttk.Frame(dialog)
+    table_frame.pack(padx=20, pady=(0, 10))
+    header_frame = ttk.Frame(table_frame)
+    header_frame.grid(row=0, column=0, sticky="w")
+    for column, (text, width) in enumerate((("№", 4), (tr("lbl_tariff_start_time"), 14),
+                                            (tr("lbl_tariff_number"), 10))):
+        tk.Label(header_frame, text=text, width=width, anchor="center").grid(
+            row=0, column=column, padx=5, pady=(0, 5),
+        )
+    rows_canvas = tk.Canvas(table_frame, width=365, height=4 * 49,
+                            background=emis_surface, highlightthickness=0)
+    rows_canvas.grid(row=1, column=0, sticky="nsew")
+    rows_scrollbar = ttk.Scrollbar(table_frame, orient="vertical", command=rows_canvas.yview)
+    rows_scrollbar.grid(row=1, column=1, sticky="ns")
+    rows_canvas.configure(yscrollcommand=rows_scrollbar.set)
+    rows_frame = ttk.Frame(rows_canvas)
+    rows_window = rows_canvas.create_window((0, 0), window=rows_frame, anchor="nw")
+    rows_frame.bind("<Configure>", lambda event: rows_canvas.configure(scrollregion=rows_canvas.bbox("all")))
+    rows_canvas.bind("<Configure>", lambda event: rows_canvas.itemconfigure(rows_window, width=event.width))
+
+    def scroll_rows(event):
+        if event.delta:
+            rows_canvas.yview_scroll(-int(event.delta / 120), "units")
+        return "break"
+
+    dialog.bind("<MouseWheel>", scroll_rows, add="+")
+    dialog.bind("<Button-4>", lambda event: rows_canvas.yview_scroll(-1, "units"), add="+")
+    dialog.bind("<Button-5>", lambda event: rows_canvas.yview_scroll(1, "units"), add="+")
 
     # Здесь храним поля строк, чтобы затем получить введённые значения.
     period_rows = []
@@ -6448,53 +6576,17 @@ def show_tariff_schedule_dialog():
         """Перерисовывает строки таблицы после добавления или удаления."""
         nonlocal period_rows
 
-        for widget in table_frame.winfo_children():
+        for widget in rows_frame.winfo_children():
             widget.destroy()
 
         period_rows = []
-
-        tk.Label(
-            table_frame,
-            text="№",
-            width=4,
-            anchor="center",
-        ).grid(
-            row=0,
-            column=0,
-            padx=5,
-            pady=(0, 5),
-        )
-
-        tk.Label(
-            table_frame,
-            text=tr("lbl_tariff_start_time"),
-            width=14,
-            anchor="center",
-        ).grid(
-            row=0,
-            column=1,
-            padx=5,
-            pady=(0, 5),
-        )
-
-        tk.Label(
-            table_frame,
-            text=tr("lbl_tariff_number"),
-            width=10,
-            anchor="center",
-        ).grid(
-            row=0,
-            column=2,
-            padx=5,
-            pady=(0, 5),
-        )
 
         for index, (time_value, tariff_value) in enumerate(
             row_values,
             start=1,
         ):
             tk.Label(
-                table_frame,
+                rows_frame,
                 text=str(index),
                 width=4,
                 anchor="center",
@@ -6505,7 +6597,7 @@ def show_tariff_schedule_dialog():
                 pady=3,
             )
 
-            time_frame = ttk.Frame(table_frame)
+            time_frame = ttk.Frame(rows_frame)
             time_frame.grid(row=index, column=1, padx=5, pady=3)
             hour, minute = time_value.split(":")
             hour_var = tk.StringVar(master=dialog, value=hour)
@@ -6519,7 +6611,7 @@ def show_tariff_schedule_dialog():
             minute_entry.pack(side="left")
 
             tariff_combo = ttk.Combobox(
-                table_frame,
+                rows_frame,
                 values=["1", "2", "3", "4"],
                 state="readonly",
                 width=8,
@@ -6534,7 +6626,7 @@ def show_tariff_schedule_dialog():
             )
 
             ttk.Button(
-                table_frame,
+                rows_frame,
                 text=tr("btn_remove_period"),
                 command=lambda row_index=index - 1: remove_row(
                     row_index,
@@ -6560,6 +6652,8 @@ def show_tariff_schedule_dialog():
             minute_var.trace_add("write", refresh_schedule_validation)
 
         refresh_schedule_validation()
+        rows_canvas.update_idletasks()
+        rows_canvas.configure(scrollregion=rows_canvas.bbox("all"))
 
     def add_row():
         """Добавляет пустой тарифный период в конец таблицы."""
@@ -6711,6 +6805,7 @@ def show_tariff_schedule_dialog():
         button_frame,
         text=tr("dlg_cancel"),
         command=cleanup_and_close,
+        style="Emis.Danger.TButton",
         width=14,
     ).pack(
         side="left",
@@ -6859,18 +6954,16 @@ emis_theme_images = []
 
 
 def _rounded_surface(fill, outline):
-    from math import isqrt
-
-    size, radius = 21, 7
-    image = tk.PhotoImage(master=root, width=size, height=size)
-    for y in range(size):
-        dy = max(radius - y, y - (size - 1 - radius), 0)
-        inset = radius - isqrt(radius * radius - dy * dy)
-        image.put(outline, to=(inset, y, size - inset, y + 1))
-        if 0 < y < size - 1:
-            previous_dy = max(radius - y + 1, y + 1 - (size - 1 - radius), 0)
-            inner = max(inset + 1, radius - isqrt(radius * radius - previous_dy * previous_dy))
-            image.put(fill, to=(inner, y, size - inner, y + 1))
+    scale = 4
+    size = 25
+    surface = Image.new("RGBA", (size * scale, size * scale), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(surface)
+    draw.rounded_rectangle(
+        (scale // 2, scale // 2, size * scale - scale // 2 - 1,
+         size * scale - scale // 2 - 1),
+        radius=8 * scale, fill=fill, outline=outline, width=scale,
+    )
+    image = ImageTk.PhotoImage(surface.resize((size, size), Image.Resampling.LANCZOS), master=root)
     emis_theme_images.append(image)
     return image
 
@@ -6878,13 +6971,61 @@ def _rounded_surface(fill, outline):
 emis_style.configure("TButton", padding=(10, 6), background="#FFFFFF",
                      foreground="#00664D", bordercolor="#A0DACC")
 emis_style.map("TButton",
-               background=[("disabled", "#E8EDF0"), ("pressed", "#D5EFE6"), ("active", "#E7F7F1")],
+               background=[("disabled", emis_surface), ("pressed", emis_surface), ("active", emis_surface)],
                foreground=[("disabled", "#62716D")],
                bordercolor=[("disabled", "#D4DEDE"), ("focus", "#009975")])
-emis_style.configure("Emis.Primary.TButton", background="#007F62",
+emis_style.configure("Emis.Primary.TButton", background=emis_surface,
                      foreground="#FFFFFF", bordercolor="#007F62")
 emis_style.map("Emis.Primary.TButton",
-               background=[("disabled", "#E8EDF0"), ("pressed", "#005742"), ("active", "#006C54")])
+               background=[("disabled", emis_surface), ("pressed", emis_surface), ("active", emis_surface)],
+               foreground=[("disabled", "#62716D")])
+
+def _rounded_button_layout(element):
+    return [(element, {"sticky": "nsew", "children": [
+        ("Button.padding", {"sticky": "nsew", "children": [
+            ("Button.label", {"sticky": "nsew"}),
+        ]}),
+    ]})]
+
+
+emis_style.element_create(
+    "Emis.Button.surface", "image", _rounded_surface("#FFFFFF", "#A0DACC"),
+    ("disabled", _rounded_surface("#E8EDF0", "#D4DEDE")),
+    ("pressed", _rounded_surface("#D5EFE6", "#8BCDB8")),
+    ("active", _rounded_surface("#E7F7F1", "#8BCDB8")),
+    border=8, sticky="nsew",
+)
+emis_style.layout("TButton", _rounded_button_layout("Emis.Button.surface"))
+emis_style.element_create(
+    "Emis.DangerButton.surface", "image", _rounded_surface("#FFFFFF", "#D97A73"),
+    ("disabled", _rounded_surface("#F0F2F1", "#D3DDDA")),
+    ("pressed", _rounded_surface("#FCE8E6", "#B33A32")),
+    ("active", _rounded_surface("#FFF7F6", "#D97A73")),
+    border=8, sticky="nsew",
+)
+emis_style.layout("Emis.Danger.TButton", _rounded_button_layout("Emis.DangerButton.surface"))
+emis_style.configure("Emis.Danger.TButton", padding=(10, 6),
+                     background=emis_surface, foreground="#B33A32")
+emis_style.map("Emis.Danger.TButton",
+               background=[("disabled", emis_surface), ("pressed", emis_surface),
+                           ("active", emis_surface)],
+               foreground=[("disabled", "#91A09C")])
+emis_style.element_create(
+    "Emis.PrimaryButton.surface", "image", _rounded_surface("#007F62", "#007F62"),
+    ("disabled", _rounded_surface("#E8EDF0", "#D4DEDE")),
+    ("pressed", _rounded_surface("#005742", "#005742")),
+    ("active", _rounded_surface("#006C54", "#006C54")),
+    border=8, sticky="nsew",
+)
+emis_style.layout("Emis.Primary.TButton", _rounded_button_layout("Emis.PrimaryButton.surface"))
+emis_style.configure("Emis.BackgroundPrimary.TButton", background=emis_background,
+                     foreground="#FFFFFF")
+emis_style.map("Emis.BackgroundPrimary.TButton",
+               background=[("disabled", emis_background), ("pressed", emis_background),
+                           ("active", emis_background)],
+               foreground=[("disabled", "#62716D")])
+emis_style.layout("Emis.BackgroundPrimary.TButton",
+                  _rounded_button_layout("Emis.PrimaryButton.surface"))
 emis_style.element_create(
     "Emis.Card.surface", "image", _rounded_surface("#FFFFFF", "#D4DEDE"),
     border=8, sticky="nsew",
@@ -6971,6 +7112,282 @@ notebook.add(tab_settings, text="...")
 
 tab_tariff = tk.Frame(notebook, background=emis_background)
 notebook.add(tab_tariff, text=tr("tab_tariff"))
+class EmisRoundedButton(tk.Canvas):
+    """Small rounded EMIS button for the device settings card."""
+
+    def __init__(self, parent, *, text, command, width=136, height=36, primary=False, danger=False, state="normal"):
+        super().__init__(
+            parent, width=width, height=height, background="#FFFFFF",
+            highlightthickness=0, takefocus=True, cursor="hand2",
+        )
+        self.text = text
+        self.command = command
+        self.primary = primary
+        self.danger = danger
+        self.disabled = state == "disabled"
+        self.hover = False
+        self.bind("<Configure>", lambda _event: self.draw())
+        self.bind("<Enter>", self._on_enter)
+        self.bind("<Leave>", self._on_leave)
+        self.bind("<Button-1>", self._on_click)
+        self.bind("<Return>", lambda _event: self.invoke())
+        self.bind("<space>", lambda _event: self.invoke())
+        self.bind("<FocusIn>", lambda _event: self.draw())
+        self.bind("<FocusOut>", lambda _event: self.draw())
+        self.draw()
+
+    def configure(self, cnf=None, **kwargs):
+        if isinstance(cnf, dict):
+            kwargs.update(cnf)
+            cnf = None
+        if "text" in kwargs:
+            self.text = kwargs.pop("text")
+        if "command" in kwargs:
+            self.command = kwargs.pop("command")
+        if "primary" in kwargs:
+            self.primary = bool(kwargs.pop("primary"))
+        if "danger" in kwargs:
+            self.danger = bool(kwargs.pop("danger"))
+        if "state" in kwargs:
+            self.disabled = kwargs.pop("state") == "disabled"
+        result = super().configure(cnf, **kwargs)
+        self.draw()
+        return result
+
+    config = configure
+
+    def cget(self, key):
+        if key == "text":
+            return self.text
+        return super().cget(key)
+
+    def invoke(self):
+        if not self.disabled and self.command:
+            return self.command()
+
+    def _on_enter(self, _event):
+        self.hover = True
+        self.draw()
+
+    def _on_leave(self, _event):
+        self.hover = False
+        self.draw()
+
+    def _on_click(self, _event):
+        if self.disabled:
+            return "break"
+        self.focus_set()
+        self.invoke()
+        return "break"
+
+    def draw(self):
+        self.delete("all")
+        width = max(self.winfo_width(), int(self.cget("width")))
+        height = max(self.winfo_height(), int(self.cget("height")))
+        if self.disabled:
+            fill, outline, foreground = "#E7ECEE", "#D3DDDA", "#91A09C"
+        elif self.danger:
+            fill = "#FFF7F6" if self.hover else "#FFFFFF"
+            outline, foreground = "#D97A73", "#B33A32"
+        elif self.primary:
+            fill = "#006F57" if self.hover else "#007F62"
+            outline, foreground = fill, "#FFFFFF"
+        else:
+            fill = "#F1FAF6" if self.hover else "#FFFFFF"
+            outline, foreground = "#8BCDB8", "#007A5E"
+        radius = 7
+        points = (
+            radius, 1, width-radius, 1, width-1, 1, width-1, radius,
+            width-1, height-radius, width-1, height-1, width-radius, height-1,
+            radius, height-1, 1, height-1, 1, height-radius, 1, radius, 1, 1,
+        )
+        self.create_polygon(
+            *points, smooth=True, splinesteps=12, fill=fill,
+            outline=outline, width=1,
+        )
+        self.create_text(
+            width/2, height/2, text=self.text, font=("Segoe UI", 9),
+            fill=foreground,
+        )
+
+
+class EmisSegmentSwitch(tk.Canvas):
+    def __init__(self, parent, width, values=()):
+        super().__init__(parent, width=width, height=39, background="#FFFFFF", highlightthickness=0, takefocus=True, cursor="hand2")
+        self.options = tuple(values)
+        self.selected = 0
+        self.disabled = False
+        self.bind("<Configure>", lambda event: self.draw())
+        self.bind("<Button-1>", self.click)
+        self.bind("<Left>", lambda event: self.move(-1))
+        self.bind("<Right>", lambda event: self.move(1))
+        self.bind("<space>", lambda event: self.move(1))
+        self.bind("<FocusIn>", lambda event: self.draw())
+        self.bind("<FocusOut>", lambda event: self.draw())
+
+    def configure(self, cnf=None, **kwargs):
+        if "values" in kwargs:
+            self.options = tuple(kwargs.pop("values"))
+            self.selected = min(self.selected, max(0, len(self.options) - 1))
+        if "state" in kwargs:
+            self.disabled = kwargs.pop("state") == "disabled"
+        result = super().configure(cnf, **kwargs)
+        self.draw()
+        return result
+
+    def current(self, index=None):
+        if index is None:
+            return self.selected
+        self.selected = index
+        self.draw()
+
+    def get(self):
+        return self.options[self.selected] if 0 <= self.selected < len(self.options) else ""
+
+    def set(self, value):
+        self.current(self.options.index(value) if value in self.options else -1)
+
+    def _render_cells(self, width, height, cells, arrows=()):
+        scale = 4
+        image = Image.new("RGB", (width * scale, height * scale), self.cget("background"))
+        draw = ImageDraw.Draw(image)
+
+        def rounded(box, radius, fill, outline=None):
+            draw.rounded_rectangle(tuple(round(v * scale) for v in box), radius=radius * scale,
+                                   fill=fill, outline=outline, width=scale)
+
+        rounded((1, 1, width - 2, height - 2), 7,
+                "#E7ECEE" if self.disabled else "#E0F7ED",
+                "#007A5E" if _widget_has_focus(self) else "#9DE4C0")
+        for left, right, index, option in cells:
+            active = index == self.selected
+            color = ("#A7B8B4" if active else "#F0F2F1") if self.disabled else ("#009975" if active else "#F4FBF8")
+            rounded((left + 2, 4, right - 2, height - 5), 5, color)
+        for x, direction, color in arrows:
+            y = height / 2
+            draw.polygon([(round((x - direction * 4) * scale), round((y - 9) * scale)),
+                          (round((x + direction * 4) * scale), round(y * scale)),
+                          (round((x - direction * 4) * scale), round((y + 9) * scale))], fill=color)
+        self._switch_image = ImageTk.PhotoImage(image.resize((width, height), Image.Resampling.LANCZOS), master=self)
+        self.create_image(0, 0, image=self._switch_image, anchor="nw")
+        for left, right, index, option in cells:
+            self.create_text((left + right) / 2, height / 2, text=option,
+                             font=("Segoe UI", 9, "bold"),
+                             fill="#FFFFFF" if index == self.selected else "#53645F")
+
+    def draw(self):
+        self.delete("all")
+        if not self.options:
+            return
+        width = max(self.winfo_width(), int(self.cget("width")))
+        segment = (width - 8) / len(self.options)
+        cells = [(4 + segment * i, 4 + segment * (i + 1), i, option)
+                 for i, option in enumerate(self.options)]
+        self._render_cells(width, max(self.winfo_height(), int(self.cget("height"))), cells)
+
+    def move(self, step):
+        if not self.disabled and self.options:
+            self.current((self.selected+step) % len(self.options))
+            self.event_generate("<<ComboboxSelected>>")
+        return "break"
+
+    def click(self, event):
+        if not self.disabled and self.options:
+            self.focus_set()
+            width = max(self.winfo_width(), int(self.cget("width")))
+            selected = min(len(self.options)-1, max(0, int((event.x-4)/((width-8)/len(self.options)))))
+            if selected != self.selected:
+                self.current(selected)
+                self.event_generate("<<ComboboxSelected>>")
+
+
+class PulseConstantSwitch(EmisSegmentSwitch):
+    """Scrollable EMIS selector showing four pulse constants at a time."""
+
+    def __init__(self, parent, width, values=()):
+        super().__init__(parent, width, values)
+        self.visible_count = 4
+        self.viewport_start = 0
+        self.bind("<MouseWheel>", self._wheel)
+        self.bind("<Button-4>", lambda event: self.scroll_view(-1))
+        self.bind("<Button-5>", lambda event: self.scroll_view(1))
+
+    def instate(self, statespec):
+        return self.disabled if "disabled" in statespec else not self.disabled
+
+    def current(self, index=None):
+        if index is None:
+            return self.selected
+        self.selected = index if -1 <= index < len(self.options) else -1
+        self._keep_selection_visible()
+        self.draw()
+
+    def _keep_selection_visible(self):
+        if self.selected < 0 or len(self.options) <= self.visible_count:
+            return
+        if self.selected < self.viewport_start:
+            self.viewport_start = self.selected
+        elif self.selected >= self.viewport_start + self.visible_count:
+            self.viewport_start = self.selected - self.visible_count + 1
+        self.viewport_start = max(0, min(self.viewport_start, len(self.options) - self.visible_count))
+
+    def scroll_view(self, step):
+        if self.disabled or len(self.options) <= self.visible_count:
+            return "break"
+        max_start = len(self.options) - self.visible_count
+        self.viewport_start = max(0, min(max_start, self.viewport_start + step))
+        self.draw()
+        return "break"
+
+    def _wheel(self, event):
+        if event.delta:
+            return self.scroll_view(-1 if event.delta > 0 else 1)
+        return "break"
+
+    def move(self, step):
+        return self.scroll_view(step)
+
+    def click(self, event):
+        if self.disabled or not self.options:
+            return "break"
+        self.focus_set()
+        width = max(self.winfo_width(), int(self.cget("width")))
+        arrow_width = 25
+        if event.x < arrow_width:
+            return self.scroll_view(-1)
+        if event.x >= width - arrow_width:
+            return self.scroll_view(1)
+        slot_width = (width - 2 * arrow_width) / self.visible_count
+        index = self.viewport_start + int((event.x - arrow_width) / slot_width)
+        if 0 <= index < len(self.options) and index != self.selected:
+            self.current(index)
+            self.event_generate("<<ComboboxSelected>>")
+        return "break"
+
+    def draw(self):
+        self.delete("all")
+        if not self.options:
+            return
+        width = max(self.winfo_width(), int(self.cget("width")))
+        height = max(self.winfo_height(), int(self.cget("height")))
+        arrow_width = 25
+        slot_width = (width - 2 * arrow_width) / self.visible_count
+        arrows = []
+        for direction in (-1, 1):
+            x = arrow_width / 2 if direction < 0 else width - arrow_width / 2
+            can_scroll = self.viewport_start > 0 if direction < 0 else self.viewport_start < len(self.options) - self.visible_count
+            color = "#007A5E" if can_scroll and not self.disabled else "#A7B8B4"
+            arrows.append((x, direction, color))
+        cells = []
+        for offset in range(self.visible_count):
+            index = self.viewport_start + offset
+            if index >= len(self.options):
+                break
+            left = arrow_width + offset * slot_width
+            cells.append((left, left + slot_width, index, self.options[index]))
+        self._render_cells(width, height, cells, arrows)
+
+
 tab_archives = tk.Frame(notebook, background=emis_background)
 notebook.add(tab_archives, text=tr("tab_archives"))
 
@@ -6979,7 +7396,7 @@ notebook.add(tab_service_info, text=tr("tab_service_info"))
 service_info_cards = tk.Frame(tab_service_info, background=emis_background)
 service_info_cards.pack(pady=20)
 service_info_card = ttk.Frame(service_info_cards, padding=(22, 16), style="Emis.Card.TFrame")
-service_info_card.grid(row=0, column=0, sticky="n", padx=(0, 10))
+service_info_card.grid(row=0, column=0, sticky="nsew", padx=(0, 10))
 service_info_heading = ttk.Label(service_info_card, text=tr("tab_service_info"), style="Emis.Heading.TLabel")
 service_info_heading.grid(row=0, column=0, columnspan=2, pady=(0, 8))
 service_info_captions = {}
@@ -6992,8 +7409,7 @@ service_info_fields = (
     ("device_tag", "lbl_device_tag"),
 )
 for row, (field, key) in enumerate(service_info_fields, start=1):
-    caption = ttk.Label(service_info_card, text=tr(key).rstrip(":：") + ":", foreground="#53645F", justify="right")
-    caption.grid(row=row, column=0, sticky="e", padx=(0, 8), pady=4)
+    caption = _centered_parameter_caption(service_info_card, tr(key), row)
     value = ttk.Label(service_info_card, text="—", font=("Consolas", 11), foreground=emis_text, width=-13)
     value.grid(row=row, column=1, sticky="w", pady=4)
     service_info_captions[field] = caption
@@ -7057,8 +7473,11 @@ tariff_energy_title = ttk.Label(tariff_energy_section, style="Emis.Heading.TLabe
 tariff_energy_title.pack(pady=(0, 6))
 
 tariff_energy_channel = tk.StringVar(value="ch1")
+tariff_energy_top = ttk.Frame(tariff_energy_section)
+tariff_energy_top.pack(fill="x", pady=(6, 8))
+tariff_channel_caption = ttk.Label(tariff_energy_top)
 tariff_energy_switch = tk.Canvas(
-    tariff_energy_section, width=220, height=39, background="#FFFFFF",
+    tariff_energy_top, width=220, height=39, background="#FFFFFF",
     highlightthickness=0, borderwidth=0, cursor="hand2", takefocus=True,
 )
 tariff_energy_switch.bind("<Button-1>", _click_tariff_energy_channel)
@@ -7093,10 +7512,10 @@ for column, (field, width) in enumerate((
 
 tariff_energy_table.configure(padx=1, pady=1)
 
-tariff_title = ttk.Label(tariff_energy_section, text=tr("lbl_current_tariff").rstrip(":："), style="Emis.Heading.TLabel")
-active_tariff_label = ttk.Label(tariff_energy_section, text="—", font=("Consolas", 24), anchor="center")
-tariff_title.pack(pady=(12, 0))
-active_tariff_label.pack(pady=(4, 0))
+tariff_title = ttk.Label(tariff_energy_top, text=tr("lbl_current_tariff").rstrip(":：") + ":")
+active_tariff_label = ttk.Label(tariff_energy_top, text="—", anchor="e")
+active_tariff_label.pack(side="right", padx=(6, 0))
+tariff_title.pack(side="right")
 
 tariff_actions = ttk.Frame(tariff_panel)
 tariff_actions.pack(pady=(20, 0))
@@ -7151,7 +7570,7 @@ def _edit_request_interval():
 
     dialog = tk.Toplevel(root, background=emis_background)
     dialog.withdraw()
-    dialog.title(tr("lbl_request_interval"))
+    dialog.title(tr("tab_connection"))
     dialog.transient(root)
     dialog.resizable(False, False)
     card = ttk.Frame(dialog, padding=(18, 14), style="Emis.Card.TFrame")
@@ -7159,10 +7578,10 @@ def _edit_request_interval():
     ttk.Label(card, text=tr("lbl_request_interval").rstrip(":：") + ":", style="Emis.Heading.TLabel").pack(anchor="w")
     ttk.Label(
         card, text=tr("request_interval_hint").format(value=MODBUS_MIN_REQUEST_INTERVAL_MS),
-        foreground="#437467",
+        foreground=emis_text,
     ).pack(anchor="w", pady=(6, 8))
 
-    value = tk.StringVar(value=str(applied_interval_ms))
+    value = tk.StringVar(value=request_interval_display.cget("text"))
     entry = ttk.Entry(
         card, textvariable=value, width=12, validate="key",
         validatecommand=(dialog.register(lambda text: not text or (
@@ -7192,7 +7611,7 @@ def _edit_request_interval():
         if required_width > min_width:
             root.minsize(required_width, min_height)
 
-    ttk.Button(actions, text=tr("request_interval_cancel"), command=dialog.destroy).pack(side="left", padx=(0, 8))
+    ttk.Button(actions, text=tr("request_interval_cancel"), command=dialog.destroy, style="Emis.Danger.TButton").pack(side="left", padx=(0, 8))
     apply_button = ttk.Button(
         actions, text=tr("request_interval_apply"), command=apply, style="Emis.Primary.TButton",
     )
@@ -7229,32 +7648,90 @@ lbl_modbus_title = ttk.Label(left_frame, text=tr("lbl_modbus_params"), style="Em
 lbl_modbus_title.pack(pady=(0, 12))
 modbus_form = ttk.Frame(left_frame)
 modbus_form.pack()
+modbus_form.grid_columnconfigure(0, minsize=82)
+modbus_form.grid_columnconfigure(1, minsize=180)
 
 # Адрес
 lbl_address = ttk.Label(modbus_form, foreground="#53645F", text=tr("lbl_address").rstrip(":：") + ":")
 lbl_address.grid(row=1, column=0, sticky="e", padx=(0, 8), pady=4)
 addr_var = tk.StringVar(value="1")
-addr_combo = ttk.Entry(
-    modbus_form, textvariable=addr_var, width=6, validate="key",
-    validatecommand=(root.register(lambda value: not value or _valid_modbus_address(value)), "%P"),
-)
-addr_combo.grid(row=1, column=1, sticky="ew", pady=4)
+address_controls = ttk.Frame(modbus_form)
+address_controls.grid(row=1, column=1, sticky="ew", pady=4)
+address_controls.grid_columnconfigure(0, weight=1)
+address_display = ttk.Label(address_controls, textvariable=addr_var, font=("Consolas", 11), anchor="center")
+address_display.grid(row=0, column=0, sticky="ew")
+
+def _edit_modbus_address():
+    dialog = tk.Toplevel(root, background=emis_background)
+    dialog.withdraw()
+    dialog.title(tr("lbl_address").rstrip(":："))
+    dialog.transient(root)
+    dialog.resizable(False, False)
+    card = ttk.Frame(dialog, padding=(18, 14), style="Emis.Card.TFrame")
+    card.pack(fill="both", expand=True, padx=10, pady=10)
+    maximum = max_modbus_address(device_type)
+    ttk.Label(card, text=tr("invalid_modbus_address").format(maximum=maximum),
+              foreground=emis_text).pack(anchor="center", pady=(0, 8))
+    value = tk.StringVar(value=addr_var.get())
+    def valid_input(text):
+        return not text or (text.isascii() and text.isdecimal()
+                            and len(text) <= 3 and int(text) <= maximum)
+    entry = ttk.Entry(card, textvariable=value, width=12, validate="key",
+                      validatecommand=(dialog.register(valid_input), "%P"))
+    entry.pack(anchor="center", pady=(4, 2))
+    actions = ttk.Frame(card)
+    actions.pack(anchor="e", pady=(14, 0))
+
+    def apply():
+        if _valid_modbus_address(value.get()):
+            addr_var.set(value.get())
+            dialog.destroy()
+
+    ttk.Button(actions, text=tr("request_interval_cancel"), command=dialog.destroy, style="Emis.Danger.TButton").pack(side="left", padx=(0, 8))
+    apply_button = ttk.Button(actions, text=tr("request_interval_apply"), command=apply,
+                              style="Emis.Primary.TButton")
+    apply_button.pack(side="left")
+    value.trace_add("write", lambda *_: apply_button.configure(
+        state="normal" if _valid_modbus_address(value.get()) else "disabled"))
+    dialog.bind("<Return>", lambda event: apply())
+    dialog.bind("<Escape>", lambda event: dialog.destroy())
+    dialog.update_idletasks()
+    x = root.winfo_rootx() + (root.winfo_width() - dialog.winfo_reqwidth()) // 2
+    y = root.winfo_rooty() + (root.winfo_height() - dialog.winfo_reqheight()) // 2
+    dialog.geometry(f"{x:+d}{y:+d}")
+    dialog.deiconify()
+    dialog.wait_visibility()
+    dialog.grab_set()
+    entry.focus_set()
+    entry.selection_range(0, "end")
+
+address_change_button = EmisRoundedButton(address_controls, text=tr("btn_change"),
+                                          command=_edit_modbus_address, width=90, height=36)
+address_change_button.grid(row=0, column=1, sticky="e")
 
 # Скорость
 lbl_baud = ttk.Label(modbus_form, foreground="#53645F", text=tr("lbl_baud").rstrip(":：") + ":")
 lbl_baud.grid(row=2, column=0, sticky="e", padx=(0, 8), pady=4)
 speed_var = tk.StringVar(value=str(9600))
-speed_combo = ttk.Combobox(modbus_form, textvariable=speed_var, values=[str(v) for v in BAUD_VALUES], state="readonly", width=6)
+speed_combo = PulseConstantSwitch(modbus_form, 180, tuple(str(v) for v in BAUD_VALUES))
+speed_combo.visible_count = 3
+speed_combo.set(speed_var.get())
+speed_combo.bind("<<ComboboxSelected>>", lambda event: speed_var.set(speed_combo.get()))
 speed_combo.grid(row=2, column=1, sticky="ew", pady=4)
 
 # Чётность
 lbl_parity = ttk.Label(modbus_form, foreground="#53645F", text=tr("lbl_parity").rstrip(":：") + ":")
 lbl_parity.grid(row=3, column=0, sticky="e", padx=(0, 8), pady=4)
 parity_var = tk.StringVar(value="Even")
-parity_combo = ttk.Combobox(modbus_form, textvariable=parity_var, values=PARITY_LIST, state="readonly", width=6)
+parity_combo = EmisSegmentSwitch(modbus_form, 180, tuple(PARITY_LIST))
+parity_combo.set(parity_var.get())
+parity_combo.bind("<<ComboboxSelected>>", lambda event: parity_var.set(parity_combo.get()))
 parity_combo.grid(row=3, column=1, sticky="ew", pady=4)
+speed_var.trace_add("write", lambda *_: speed_combo.set(speed_var.get()))
+parity_var.trace_add("write", lambda *_: parity_combo.set(parity_var.get()))
 
-write_btn = ttk.Button(left_frame, text="Записать", command=write_settings, style="Emis.Primary.TButton", state="disabled")
+write_btn = EmisRoundedButton(left_frame, text=tr("btn_write"), command=write_settings,
+                              width=112, height=36, primary=True, state="disabled")
 write_btn.pack(pady=(12, 0))
 
 right_frame = ttk.Frame(content_frame, padding=(20, 16), style="Emis.Card.TFrame")
@@ -7316,7 +7793,7 @@ root.geometry(f"{width}x{height}+{x}+{y}")
 
 def on_closing():
     """Обработка закрытия главного окна."""
-    if writing_in_progress:
+    if writing_in_progress or operation_in_progress:
         return
     if power_supply_pending_port:
         _show_modal_notice(
