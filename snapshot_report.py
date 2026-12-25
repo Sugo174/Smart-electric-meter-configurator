@@ -1,5 +1,6 @@
 """Форматирование и печать сохранённых параметров прибора."""
 
+from datetime import datetime
 from html import escape
 from io import BytesIO
 import os
@@ -13,11 +14,74 @@ from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.platypus import LongTable, Paragraph, SimpleDocTemplate
 
 
-def snapshot_children(value):
+# Только для просмотра и печати. Эмулятор использует исходные ключи файла.
+_LABELS = {
+    "ch1": "Канал А", "ch2": "Канал Б",
+    "A": "Канал А", "B": "Канал Б", "a": "Канал А", "b": "Канал Б",
+    "voltage": "Напряжение, В", "current": "Ток, А", "power": "Мощность, кВт",
+    "energy_abs": "Суммарная энергия, кВт·ч",
+    "energy_pos": "Положительная (прямая), кВт·ч",
+    "energy_neg": "Отрицательная (обратная), кВт·ч",
+    "total": "Итого, кВт·ч",
+    "contract_day": "Контрактный день", "contract_hour": "Контрактный час",
+    "records": "Снимки", "position": "Номер снимка", "date": "Дата снимка",
+    "closed": "Период закрыт", "values": "Накопленные показания",
+    "consumption": "Расход за период", "energy_type": "Вид энергии",
+    "Количество тарифных периодов": "Количество периодов в регистре",
+    "Максимальный ток, А": "Номинальный ток, А",
+    "Сервисное инфо": "Сервисные сведения",
+    "Версия формата": "Версия формата файла",
+    "Дата": "Дата из сведений о приборе",
+    "Активная страница": "Активная страница тарифного расписания",
+    "Время переключения": "Время переключения страницы",
+    "Слово регистра": "Значение регистра",
+    "Текущий тариф": "Текущий тариф на момент выгрузки",
+}
+_LABELS.update({f"T{i}": f"Т{i}, кВт·ч" for i in range(1, 5)})
+_WEEKDAYS = ("Понедельник", "Вторник", "Среда", "Четверг", "Пятница", "Суббота", "Воскресенье")
+
+
+def _display_value(key, value):
+    if key == "Чётность":
+        return {"Even": "Чётная", "Odd": "Нечётная", "None": "Без чётности"}.get(value, value)
+    if key == "День недели" and type(value) is int and 1 <= value <= 7:
+        return _WEEKDAYS[value - 1]
+    if key in ("Тариф", "Текущий тариф") and type(value) is int:
+        return f"Т{value}"
+    if key in ("Контрактный час", "contract_hour") and type(value) is int:
+        return f"{value:02d}:00"
+    if key in ("date", "Дата и время счётчика", "Время переключения") and isinstance(value, str):
+        try:
+            stamp = datetime.fromisoformat(value)
+        except ValueError:
+            return value
+        return stamp.strftime("%d.%m.%Y %H:%M" if key == "Время переключения" else "%d.%m.%Y %H:%M:%S")
+    if key == "energy_type":
+        return _LABELS.get(value, value)
+    if isinstance(value, float):
+        return f"{value:.6f}".rstrip("0").rstrip(".").replace(".", ",")
+    return value
+
+
+def snapshot_children(value, name=""):
+    """Возвращает русские подписи для дерева просмотра и отчёта PDF."""
     if isinstance(value, dict):
-        return value.items()
+        return (
+            (_LABELS.get(key, key), _display_value(key, item))
+            for key, item in value.items()
+        )
     if isinstance(value, list) and any(isinstance(item, dict) for item in value):
-        return ((str(index), item) for index, item in enumerate(value, 1))
+        if name in ("Канал А", "Канал Б") and all(
+            isinstance(item, dict) and "energy_pos" in item for item in value
+        ):
+            return ((f"Т{i}" if i <= 4 else "Итого", item) for i, item in enumerate(value, 1))
+        if name == "Снимки":
+            return (
+                ("Текущие показания" if item.get("position") == 0 else
+                 f"Снимок {item.get('position', i)}", item)
+                for i, item in enumerate(value, 1)
+            )
+        return ((f"Период {i}", item) for i, item in enumerate(value, 1))
     return None
 
 
@@ -62,7 +126,7 @@ def create_snapshot_pdf(snapshot):
 
     def add_rows(items, depth=0):
         for name, value in items:
-            children = snapshot_children(value)
+            children = snapshot_children(value, name)
             if children is None:
                 caption = ParagraphStyle("Caption", parent=normal, textColor=muted, leftIndent=depth * 10)
                 rows.append((paragraph(name, caption), paragraph(snapshot_value(value), normal)))
@@ -77,7 +141,7 @@ def create_snapshot_pdf(snapshot):
                 table_style.append(("NOSPLIT", (0, row), (-1, row + 1)))
                 add_rows(children, depth + 1)
 
-    add_rows(snapshot.items())
+    add_rows(snapshot_children(snapshot))
     stream = BytesIO()
     document = SimpleDocTemplate(
         stream, pagesize=A4, leftMargin=32, rightMargin=32, topMargin=34, bottomMargin=34,

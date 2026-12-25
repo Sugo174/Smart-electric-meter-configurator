@@ -15,7 +15,7 @@
 # =============================================================================
 
 import tkinter as tk
-from tkinter import filedialog, messagebox, ttk
+from tkinter import filedialog, ttk
 import re
 import time
 import datetime
@@ -286,7 +286,7 @@ TRANSLATIONS = {
         "btn_add_period": "Добавить период",
         "btn_remove_period": "Удалить",
         "btn_save_schedule": "Записать расписание",
-        "dlg_schedule_saved": "Тарифное расписание успешно записано.",
+        "dlg_schedule_saved": "Тарифные периоды обновлены.",
         "err_schedule_time": "Время периода {row} должно иметь формат ЧЧ:ММ.",
         "err_schedule_empty": "Добавьте хотя бы один тарифный период.",
         "err_schedule_limit": "Можно добавить не более 14 тарифных периодов.",
@@ -356,8 +356,18 @@ TRANSLATIONS = {
         "dlg_single": "Одноканальный",
         "dlg_dual": "Двухканальный",
         "dlg_search": "Поиск устройства",
+        "dlg_export_saved": "Выгрузка сохранена",
+        "dlg_energy_cleared": "Показания сброшены",
+        "dlg_tariff_saved": "Расписание записано",
+        "dlg_time_saved": "Часы счётчика обновлены",
+        "dlg_connection_hint": "Проверьте питание и подключение счётчика.",
+        "dlg_connection_lost": "Связь потеряна",
+        "dlg_tariff_editor": "Редактор периодов",
+        "dlg_time_write_title": "Запись времени",
+        "dlg_update_available_title": "Доступна новая версия",
+        "dlg_parameters_saved": "Параметры записаны",
         "dlg_offer_auto_scan": 'Счётчик не ответил с выбранными параметрами Modbus.\n\nЗапустить автопоиск? Полная проверка может занять несколько минут.',
-        "dlg_searching": "Поиск устройства",
+        "dlg_searching": "Выполняется поиск счётчика…",
         "meter_number_prompt": "Введите 12-значный номер счётчика с дисплея.",
         "meter_number_write_warning": "При изменении номера на линии должен быть только один физический счётчик. Подтвердите подключение.",
         "dlg_connected": "Подключен счётчик:",
@@ -369,8 +379,7 @@ TRANSLATIONS = {
         "dlg_port_unavailable_msg": "Порт {} недоступен.\n\nВозможные причины:\n• Кабель RS485 (A/B) отключён\n• USB-RS485 адаптер не подключён\n• Драйвер адаптера не отвечает\n\nРекомендуется:\n1. Проверить физическое подключение кабелей\n2. Переподключить USB-адаптер\n3. Нажать кнопку «Обновить»",
         "dlg_warning": "Внимание",
         "dlg_connect_first": "Сначала подключитесь к прибору.",
-        "dlg_write_success": "Готово",
-        "dlg_write_success_msg": "Параметры записаны:\nАдрес: {}\nСкорость: {}\nЧётность: {}",
+        "dlg_write_success_msg": "Адрес: {}\nСкорость: {}\nЧётность: {}",
         "dlg_write_error": "Ошибка записи",
         "dlg_no_connection": "Нет подключения",
         "dlg_time_settings": "Настройка даты и времени",
@@ -380,20 +389,19 @@ TRANSLATIONS = {
         "dlg_minutes": "ММ",
         "dlg_apply": "Применить",
         "dlg_cancel": "Отмена",
-        "dlg_time_written": "Дата и время записаны.",
+        "dlg_time_written": "Дата и время записаны",
         "dlg_time_write_error": "Ошибка записи времени",
-        "dlg_sync_success": "Время синхронизировано с ПК:\n{}",
+        "dlg_sync_success": "Время синхронизировано с ПК",
         "dlg_sync_error": "Ошибка синхронизации",
         "dlg_clear_confirm": "Подтверждение",
         "dlg_clear_confirm_msg": "Вы уверены, что хотите сбросить все накопленные значения электроэнергии?\nЭто действие нельзя отменить.",
-        "dlg_clear_success": "Значения электроэнергии успешно сброшены.",
+        "dlg_clear_success": "Накопленные значения электроэнергии обнулены.",
         "dlg_clear_error": "Ошибка сброса",
         "dlg_password": "Требуется пароль",
         "dlg_password_prompt": "Введите пароль для сброса энергии:",
         "dlg_wrong_password": "Неверный пароль.",
         "dlg_help": "Справка о программе",
         "dlg_change_type_warning": "Изменение типа счётчика требует переподключения.\nСейчас будет выполнено отключение.",
-        "dlg_disconnected": "Устройство отключено. Проверьте питание и подключение.",
 
         # Диалоги изменения настроек
         "dlg_max_current_a": "Номинальный ток канала А",
@@ -608,7 +616,7 @@ TRANSLATIONS = {
         "btn_add_period": "Add period",
         "btn_remove_period": "Remove",
         "btn_save_schedule": "Write schedule",
-        "dlg_schedule_saved": "Tariff schedule was written successfully.",
+        "dlg_schedule_saved": "Tariff periods updated.",
         "err_schedule_time": "Period {row} time must use the HH:MM format.",
         "err_schedule_empty": "Add at least one tariff period.",
         "err_schedule_limit": "A maximum of 14 tariff periods is allowed.",
@@ -678,8 +686,18 @@ TRANSLATIONS = {
         "dlg_single": "Single-Channel",
         "dlg_dual": "Dual-Channel",
         "dlg_search": "Searching Device",
+        "dlg_export_saved": "Export saved",
+        "dlg_energy_cleared": "Readings cleared",
+        "dlg_tariff_saved": "Schedule saved",
+        "dlg_time_saved": "Meter clock updated",
+        "dlg_connection_hint": "Check meter power and wiring.",
+        "dlg_connection_lost": "Connection lost",
+        "dlg_tariff_editor": "Period editor",
+        "dlg_time_write_title": "Writing meter time",
+        "dlg_update_available_title": "New version available",
+        "dlg_parameters_saved": "Parameters saved",
         "dlg_offer_auto_scan": 'The meter did not respond with the selected Modbus settings.\n\nStart automatic search? A full scan may take several minutes.',
-        "dlg_searching": "Searching for device",
+        "dlg_searching": "Searching for the meter…",
         "meter_number_prompt": "Enter the 12-digit meter number shown on the display.",
         "meter_number_write_warning": "Only one physical meter may be connected when changing its number. Confirm the connection.",
         "dlg_connected": "Meter connected:",
@@ -692,8 +710,7 @@ TRANSLATIONS = {
         "dlg_change_type_warning": "Changing the meter type requires reconnecting.\nThe meter will now be disconnected.",
         "dlg_warning": "Warning",
         "dlg_connect_first": "Please connect to device first.",
-        "dlg_write_success": "Success",
-        "dlg_write_success_msg": "Parameters written:\nAddress: {}\nBaud: {}\nParity: {}",
+        "dlg_write_success_msg": "Address: {}\nBaud rate: {}\nParity: {}",
         "dlg_write_error": "Write Error",
         "dlg_no_connection": "No connection",
         "dlg_time_settings": "Date & Time Settings",
@@ -703,19 +720,18 @@ TRANSLATIONS = {
         "dlg_minutes": "MM",
         "dlg_apply": "Apply",
         "dlg_cancel": "Cancel",
-        "dlg_time_written": "Date and time written.",
+        "dlg_time_written": "Date and time saved",
         "dlg_time_write_error": "Time Write Error",
-        "dlg_sync_success": "Time synced with PC:\n{}",
+        "dlg_sync_success": "Time synchronized with PC",
         "dlg_sync_error": "Sync Error",
         "dlg_clear_confirm": "Confirm",
         "dlg_clear_confirm_msg": "Are you sure you want to clear all accumulated energy values?\nThis action cannot be undone.",
-        "dlg_clear_success": "Energy values cleared successfully.",
+        "dlg_clear_success": "Accumulated energy readings were reset to zero.",
         "dlg_clear_error": "Clear Error",
         "dlg_password": "Password Required",
         "dlg_password_prompt": "Enter password to clear energy:",
         "dlg_wrong_password": "Wrong password.",
         "dlg_help": "Program Help",
-        "dlg_disconnected": "Device disconnected. Check power and connection.",
 
         # Settings change dialogs
         "dlg_max_current_a": "Nominal Current Channel A",
@@ -930,7 +946,7 @@ TRANSLATIONS = {
         "btn_add_period": "添加时段",
         "btn_remove_period": "删除",
         "btn_save_schedule": "写入时段表",
-        "dlg_schedule_saved": "费率时段表已成功写入。",
+        "dlg_schedule_saved": "费率时段已更新。",
         "err_schedule_time": "第 {row} 个时段的时间必须使用 HH:MM 格式。",
         "err_schedule_empty": "请至少添加一个费率时段。",
         "err_schedule_limit": "最多允许 14 个费率时段。",
@@ -996,8 +1012,18 @@ TRANSLATIONS = {
         "dlg_single": "单通道",
         "dlg_dual": "双通道",
         "dlg_search": "搜索设备",
+        "dlg_export_saved": "导出文件已保存",
+        "dlg_energy_cleared": "读数已清零",
+        "dlg_tariff_saved": "费率表已保存",
+        "dlg_time_saved": "电表时钟已更新",
+        "dlg_connection_hint": "请检查电表电源和接线。",
+        "dlg_connection_lost": "连接已断开",
+        "dlg_tariff_editor": "时段编辑器",
+        "dlg_time_write_title": "写入电表时间",
+        "dlg_update_available_title": "有新版本",
+        "dlg_parameters_saved": "参数已保存",
         "dlg_offer_auto_scan": '电表未响应所选的 Modbus 参数。\n\n启动自动搜索吗？完整扫描可能需要几分钟。',
-        "dlg_searching": "正在搜索设备",
+        "dlg_searching": "正在搜索电表…",
         "meter_number_prompt": "请输入显示屏上的 12 位表号。",
         "meter_number_write_warning": "修改表号时只能连接一台电表，请确认。",
         "dlg_connected": "电表已连接：",
@@ -1009,8 +1035,7 @@ TRANSLATIONS = {
         "dlg_port_unavailable_msg": "端口 {} 不可用。\n\n可能原因:\n• RS485 (A/B) 电缆未连接\n• USB-RS485 适配器未连接\n• 适配器驱动程序无响应\n\n建议:\n1. 检查电缆物理连接\n2. 重新连接USB适配器\n3. 点击'刷新'",
         "dlg_warning": "警告",
         "dlg_connect_first": "请先连接到设备。",
-        "dlg_write_success": "成功",
-        "dlg_write_success_msg": "参数已写入:\n地址: {}\n波特率: {}\n奇偶校验: {}",
+        "dlg_write_success_msg": "地址：{}\n波特率：{}\n奇偶校验：{}",
         "dlg_write_error": "写入错误",
         "dlg_no_connection": "无连接",
         "dlg_time_settings": "日期和时间设置",
@@ -1020,20 +1045,19 @@ TRANSLATIONS = {
         "dlg_minutes": "分",
         "dlg_apply": "应用",
         "dlg_cancel": "取消",
-        "dlg_time_written": "日期和时间已写入。",
+        "dlg_time_written": "日期和时间已保存",
         "dlg_time_write_error": "时间写入错误",
-        "dlg_sync_success": "时间已与电脑同步:\n{}",
+        "dlg_sync_success": "已与电脑同步时间",
         "dlg_sync_error": "同步错误",
         "dlg_clear_confirm": "确认",
         "dlg_clear_confirm_msg": "确定要清除所有累计电能值吗?\n此操作无法撤销。",
-        "dlg_clear_success": "电能值已成功清除。",
+        "dlg_clear_success": "累计电能读数已清零。",
         "dlg_clear_error": "清除错误",
         "dlg_password": "需要密码",
         "dlg_password_prompt": "输入清除电能的密码:",
         "dlg_wrong_password": "密码错误。",
         "dlg_help": "程序帮助",
         "dlg_change_type_warning": "更改电表类型需要重新连接。\n正在断开连接。",
-        "dlg_disconnected": "设备已断开。请检查电源和连接。",
 
         # 设置更改对话框
         "dlg_max_current_a": "通道A额定电流",
@@ -1421,7 +1445,7 @@ def set_language(lang_code):
     if dlt_page_status_key:
         _set_dlt_page_status(dlt_page_status_key, time_text=dlt_page_status_time)
     if dlt_page_wait_window and dlt_page_wait_window.winfo_exists():
-        dlt_page_wait_window.title(tr("app_name"))
+        dlt_page_wait_window.title(tr("tab_service_info"))
         dlt_page_wait_heading.config(text=tr("dlt_page_wait_title"))
         dlt_page_wait_message.config(text=tr(dlt_page_status_key).format(time=dlt_page_status_time))
     for field, key in dlt_extra_fields:
@@ -2359,7 +2383,6 @@ latest_verification_info = None
 def _ask_verification_header(parent, info, nominals):
     import re
     from datetime import date
-    from tkinter import messagebox
 
     result = None
     serial_number = str(info.get("serial_number") or "").strip()
@@ -2389,8 +2412,7 @@ def _ask_verification_header(parent, info, nominals):
     window.transient(parent)
     window.resizable(False, False)
 
-    content = ttk.Frame(window, padding=14)
-    content.pack()
+    content = _dialog_card(window)
 
     for row, (label, value) in enumerate((
         ("Серийный номер", serial_number),
@@ -2548,8 +2570,7 @@ def _confirm_protocol_export(
         confirmed = True
         dialog.destroy()
 
-    card = ttk.Frame(dialog, style="Emis.Card.TFrame", padding=(18, 14))
-    card.pack(padx=12, pady=12)
+    card = _dialog_card(dialog)
     ttk.Label(card, text=heading, style="Emis.Heading.TLabel").pack(anchor="w")
     ttk.Label(card, text=message,
               wraplength=360, justify="left").pack(anchor="w", pady=(8, 12))
@@ -2587,7 +2608,6 @@ def _open_verification():
     import math
     from statistics import mean, stdev
     from pathlib import Path
-    from tkinter import filedialog, messagebox
 
     global verification_window
 
@@ -2674,11 +2694,10 @@ def _open_verification():
     window.bind("<Destroy>", restore_poll_interval, add="+")
     window.title("Поверка СКВТ ЭЭ-977")
     window.transient(root)
-    window.minsize(980, 560)
+    window.minsize(1004, 584)
 
     accent = "#009975"
-    content = ttk.Frame(window, padding=14)
-    content.pack(fill="both", expand=True)
+    content = _dialog_card(window, padding=12)
     navigation = ttk.Treeview(content, show="tree", selectmode="browse", height=15)
     navigation.column("#0", width=245, stretch=False)
     column_gap = 16
@@ -3404,17 +3423,36 @@ def _valid_modbus_address(value):
     )
 
 
+def _dialog_card(window, padding=(18, 14)):
+    """Общая карточка для окон ввода, подтверждения и сообщений."""
+    window.configure(background=emis_background)
+    card = ttk.Frame(window, style="Emis.Card.TFrame", padding=padding)
+    card.pack(fill="both", expand=True, padx=12, pady=12)
+    return card
+
+
+def _notice_title(heading):
+    if heading in (tr("dlg_connected"), tr("dlg_parameters_saved"), tr("dlg_no_connection"), tr("dlg_connection_lost")):
+        return tr("tab_connection")
+    if heading in (tr("dlg_sync_success"), tr("dlg_time_written")):
+        return tr("tab_datetime")
+    if heading == tr("dlg_tariff_saved"):
+        return tr("tab_tariff")
+    if heading in (tr("dlg_energy_cleared"), tr("dlg_export_saved"), tr("dlg_value_written")):
+        return tr("tab_settings")
+    return tr("app_name")
+
+
 def _show_emis_notice(title, message, *, parent=None, wait=False, action=None, standalone=False, align_parameters=False):
     parent = root if parent is None else parent
     dialog = tk.Toplevel(parent, background=emis_background)
     dialog.withdraw()
-    dialog.title(tr("tab_connection") if title == tr("dlg_connected") else tr("app_name"))
+    dialog.title(_notice_title(title))
     if not standalone:
         dialog.transient(parent)
     dialog.resizable(False, False)
 
-    card = ttk.Frame(dialog, style="Emis.Card.TFrame", padding=(18, 14))
-    card.pack(padx=12, pady=12, fill="both", expand=True)
+    card = _dialog_card(dialog)
     ttk.Label(card, text=title, style="Emis.Heading.TLabel").pack(anchor="center" if align_parameters else "w")
     if align_parameters:
         details = ttk.Frame(card)
@@ -3453,7 +3491,7 @@ def _show_emis_notice(title, message, *, parent=None, wait=False, action=None, s
     if standalone:
         x = max(0, (dialog.winfo_screenwidth() - dialog.winfo_reqwidth()) // 2)
         y = max(0, (dialog.winfo_screenheight() - dialog.winfo_reqheight()) // 2)
-        dialog.geometry(f"+{x}+{y}")
+        dialog.geometry(f"{x:+d}{y:+d}")
         dialog.deiconify()
         dialog.lift()
         return
@@ -3483,7 +3521,7 @@ def _choose_meter_type(reason):
     selected = None
     dialog = tk.Toplevel(root, background=emis_background)
     dialog.withdraw()
-    dialog.title(tr("dlg_select_type"))
+    dialog.title(tr("tab_connection"))
     dialog.transient(root)
     dialog.resizable(False, False)
 
@@ -3492,8 +3530,7 @@ def _choose_meter_type(reason):
         selected = meter_type
         dialog.destroy()
 
-    card = ttk.Frame(dialog, style="Emis.Card.TFrame", padding=(18, 14))
-    card.pack(padx=12, pady=12, fill="both", expand=True)
+    card = _dialog_card(dialog)
     ttk.Label(card, text=tr("dlg_select_type_prompt").rstrip(":："), style="Emis.Heading.TLabel").pack(anchor="w")
     ttk.Label(card, text=reason, wraplength=360, justify="left", foreground="#53645F").pack(
         anchor="w", pady=(8, 12)
@@ -3612,17 +3649,14 @@ def connect_scan(*, automatic=False):
 
     # Создаём окно поиска
     search_window_ref = tk.Toplevel(root)
-    search_window_ref.title(tr("dlg_search"))
+    card = _dialog_card(search_window_ref)
+    ttk.Label(card, text=tr("dlg_search"), style="Emis.Heading.TLabel").pack()
+    search_window_ref.title(tr("tab_connection"))
     search_window_ref.resizable(False, False)
     search_window_ref.transient(root)
     search_window_ref.grab_set()
-    progress_label = tk.Label(search_window_ref, text=tr("dlg_searching"), padx=20, pady=20, width=44)
-    progress_label.pack()
-    search_window_ref.update_idletasks()
-
-    x = root.winfo_rootx() + (root.winfo_width() - search_window_ref.winfo_width()) // 2
-    y = root.winfo_rooty() + (root.winfo_height() - search_window_ref.winfo_height()) // 2
-    search_window_ref.geometry(f"+{x}+{y}")
+    progress_label = ttk.Label(card, text=tr("dlg_searching"), width=44)
+    progress_label.pack(pady=(8, 12))
 
     root.config(cursor="watch")
     root.update()
@@ -3732,13 +3766,17 @@ def connect_scan(*, automatic=False):
         root.update_idletasks()
 
     cancel_button = ttk.Button(
-        search_window_ref,
+        card,
         text=tr("dlg_cancel"),
         command=cancel_scan,
         style="Emis.Danger.TButton",
         width=12,
     )
-    cancel_button.pack(pady=(0, 15))
+    cancel_button.pack(pady=(0, 2))
+    search_window_ref.update_idletasks()
+    x = root.winfo_rootx() + (root.winfo_width() - search_window_ref.winfo_reqwidth()) // 2
+    y = root.winfo_rooty() + (root.winfo_height() - search_window_ref.winfo_reqheight()) // 2
+    search_window_ref.geometry(f"{x:+d}{y:+d}")
 
     search_window_ref.protocol("WM_DELETE_WINDOW", cancel_scan)
 
@@ -3805,7 +3843,7 @@ def disconnect_device(show_message=False):
     update_device_type_display()
 
     if show_message and was_ever_connected:
-        _show_emis_notice(tr("dlg_warning"), tr("dlg_disconnected"), standalone=True)
+        _show_emis_notice(tr("dlg_connection_lost"), tr("dlg_connection_hint"), standalone=True)
 
 
 def trigger_disconnect():
@@ -3942,13 +3980,13 @@ def write_settings():
         post_write_cooldown_until = time.time() + 1.0
 
         _show_emis_notice(
-            tr("dlg_write_success"),
+            tr("dlg_parameters_saved"),
             tr("dlg_write_success_msg").format(
                 result["slave"],
                 result["baud"],
                 result["parity"],
             ),
-            wait=True,
+            wait=True, align_parameters=True,
         )
 
     except (TypeError, ValueError, KeyError) as error:
@@ -4019,7 +4057,7 @@ def _write_time_to_device(year=None, month=None, day=None, hour=None, minute=Non
         _show_modal_notice(tr("dlg_time_write_error"), msg, parent=parent_win)
         return False, msg
 
-    _show_emis_notice(tr("dlg_write_success"), tr("dlg_time_written"), parent=parent_win, wait=True)
+    _show_emis_notice(tr("dlg_time_written"), tr("dlg_time_saved"), parent=parent_win, wait=True)
     start_time_reader()
     return True, "OK"
 
@@ -4028,13 +4066,14 @@ def open_time_settings():
     """Открывает окно настройки даты и времени."""
     global conn, is_device_ready
     if not conn:
-        _show_emis_notice(tr("dlg_warning"), tr("dlg_no_connection"), wait=True)
+        _show_emis_notice(tr("dlg_no_connection"), tr("dlg_connect_first"), wait=True)
         return
     if not is_device_ready:
-        _show_modal_notice(tr("dlg_warning"), tr("dlg_time_writing").split('\n')[0] + "...")
+        _show_modal_notice(tr("dlg_warning"), tr("dlg_time_writing"))
         return
 
     win = tk.Toplevel(root)
+    card = _dialog_card(win)
     win.title(tr("dlg_time_settings"))
     win.resizable(False, False)
     win.grab_set()
@@ -4043,19 +4082,19 @@ def open_time_settings():
     hour_var = tk.StringVar()
     minute_var = tk.StringVar()
 
-    header_frame = tk.Frame(win)
-    header_frame.pack(pady=(10, 5), fill="x")
+    header_frame = ttk.Frame(card)
+    header_frame.pack(pady=(0, 5), fill="x")
     tk.Label(header_frame, text=tr("dlg_select_date"), anchor="w").pack(side="left", padx=(0, 10))
 
-    cal = Calendar(win, selectmode='day', locale='ru_RU', date_pattern='dd.mm.yyyy',
+    cal = Calendar(card, selectmode='day', locale='ru_RU', date_pattern='dd.mm.yyyy',
                    showweeknumbers=False, font=("Segoe UI", 10))
-    cal.pack(padx=15, pady=5)
+    cal.pack(pady=5)
 
-    time_label_frame = tk.Frame(win)
+    time_label_frame = ttk.Frame(card)
     time_label_frame.pack(pady=(10, 0), fill="x")
     tk.Label(time_label_frame, text=tr("dlg_optional_time"), anchor="w").pack(side="left", padx=(0, 10))
 
-    time_input_frame = tk.Frame(win)
+    time_input_frame = ttk.Frame(card)
     time_input_frame.pack(pady=5)
     tk.Label(time_input_frame, text=tr("dlg_hours")).grid(row=0, column=0, padx=(0, 2))
     tk.Label(time_input_frame, text=tr("dlg_minutes")).grid(row=0, column=2, padx=(2, 0))
@@ -4077,7 +4116,7 @@ def open_time_settings():
     win.update_idletasks()
     x = root.winfo_rootx() + (root.winfo_width() - win.winfo_width()) // 2
     y = root.winfo_rooty() + (root.winfo_height() - win.winfo_height()) // 2
-    win.geometry(f"+{x}+{y}")
+    win.geometry(f"{x:+d}{y:+d}")
 
     def apply_time():
         global manual_write_in_progress
@@ -4088,17 +4127,16 @@ def open_time_settings():
             root.update_idletasks()
 
             wait_win = tk.Toplevel(win, background=emis_background)
-            wait_win.title(tr("app_name"))
+            wait_win.title(tr("tab_datetime"))
             wait_win.resizable(False, False)
             wait_win.transient(win)
             wait_win.grab_set()
             wait_win.config(cursor="watch")
             wait_win.protocol("WM_DELETE_WINDOW", lambda: None)
 
-            card = ttk.Frame(wait_win, style="Emis.Card.TFrame", padding=(18, 14))
-            card.pack(padx=12, pady=12, fill="both", expand=True)
-            ttk.Label(card, text=tr("dlg_time_settings"), style="Emis.Heading.TLabel").pack(anchor="w")
-            ttk.Label(card, text=tr("dlg_time_writing"), justify="left").pack(anchor="w", pady=(8, 0))
+            card = _dialog_card(wait_win)
+            ttk.Label(card, text=tr("dlg_time_write_title"), style="Emis.Heading.TLabel").pack(anchor="w")
+            ttk.Label(card, text=tr("dlg_time_writing").splitlines()[-1], justify="left").pack(anchor="w", pady=(8, 0))
 
             wait_win.update_idletasks()
             wait_win.lift()
@@ -4173,7 +4211,7 @@ def open_time_settings():
                 time_update_queue.put(new_time_str)
                 root.after(0, _check_time_queue)
 
-                _show_emis_notice(tr("dlg_write_success"), tr("dlg_time_written"), parent=win, wait=True)
+                _show_emis_notice(tr("dlg_time_written"), tr("dlg_time_saved"), parent=win, wait=True)
                 win.destroy()
 
         except Exception as e:
@@ -4197,8 +4235,8 @@ def open_time_settings():
     def on_cancel():
         win.destroy()
 
-    btn_frame = tk.Frame(win)
-    btn_frame.pack(pady=10)
+    btn_frame = ttk.Frame(card)
+    btn_frame.pack(pady=(10, 0))
     ttk.Button(btn_frame, text=tr("dlg_cancel"), command=on_cancel, width=10, style="Emis.Danger.TButton").pack(side="left", padx=5)
     ttk.Button(btn_frame, text=tr("dlg_apply"), command=apply_time, style="Emis.Primary.TButton").pack(side="left", padx=5)
 
@@ -4207,10 +4245,10 @@ def sync_pc_time():
     """Синхронизирует время устройства с текущим временем ПК."""
     global conn, is_device_ready
     if not conn:
-        _show_emis_notice(tr("dlg_warning"), tr("dlg_no_connection"), wait=True)
+        _show_emis_notice(tr("dlg_no_connection"), tr("dlg_connect_first"), wait=True)
         return
     if not is_device_ready:
-        _show_modal_notice(tr("dlg_warning"), tr("dlg_time_writing").split('\n')[0])  # Используем существующий ключ
+        _show_modal_notice(tr("dlg_warning"), tr("dlg_time_writing"))  # Используем существующий ключ
         return
 
     stop_time_reader()
@@ -4233,7 +4271,7 @@ def sync_pc_time():
             return
 
         weekday_name = _show_meter_time(result)
-        _show_emis_notice(tr("dlg_write_success"), tr("dlg_sync_success").format(result + "  " + weekday_name), wait=True)
+        _show_emis_notice(tr("dlg_sync_success"), result + "  " + weekday_name, wait=True)
         # Принудительно обновляем очередь времени
         time_update_queue.put(result)
         root.after(0, _check_time_queue)
@@ -4248,7 +4286,7 @@ def sync_pc_time():
 def clear_energy_values():
     global conn, operation_in_progress
     if not conn:
-        _show_emis_notice(tr("dlg_warning"), tr("dlg_no_connection"), wait=True)
+        _show_emis_notice(tr("dlg_no_connection"), tr("dlg_connect_first"), wait=True)
         return
 
     pwd_res = _prompt_password()
@@ -4283,7 +4321,7 @@ def clear_energy_values():
 
         if _virtual_connection():
             archive_panel.render()
-        _show_emis_notice(tr("dlg_write_success"), tr("dlg_clear_success"), wait=True)
+        _show_emis_notice(tr("dlg_energy_cleared"), tr("dlg_clear_success"), wait=True)
 
         # Сбрасываем только актуальную очередь настроек
         settings_update_queue.put(None)
@@ -4302,14 +4340,15 @@ def _prompt_password():
     Возвращает: True (верно), False (неверно), None (отмена/закрытие)"""
     result = [None]
     win = tk.Toplevel(root)
+    card = _dialog_card(win)
     win.title(tr("dlg_password"))
     win.transient(root)
     win.grab_set()
     win.resizable(False, False)
 
-    tk.Label(win, text=tr("dlg_password_prompt"), font=("Segoe UI", 10)).pack(pady=(15, 5))
+    tk.Label(card, text=tr("dlg_password_prompt"), font=("Segoe UI", 10)).pack(pady=(15, 5))
     password_var = tk.StringVar()
-    entry = tk.Entry(win, textvariable=password_var, show="*", font=("Consolas", 10), width=15)
+    entry = ttk.Entry(card, textvariable=password_var, show="*", font=("Consolas", 10), width=15)
     entry.pack(pady=5)
     entry.focus()
 
@@ -4327,22 +4366,22 @@ def _prompt_password():
     win.protocol("WM_DELETE_WINDOW", on_cancel)
     entry.bind('<Return>', lambda e: on_ok())
 
-    btn_frame = tk.Frame(win)
-    btn_frame.pack(pady=10)
+    btn_frame = ttk.Frame(card)
+    btn_frame.pack(pady=(10, 0))
     ttk.Button(btn_frame, text=tr("dlg_cancel"), command=on_cancel, width=10, style="Emis.Danger.TButton").pack(side="left", padx=5)
     ttk.Button(btn_frame, text="OK", command=on_ok, style="Emis.Primary.TButton").pack(side="left", padx=5)
 
     win.update_idletasks()
     x = root.winfo_rootx() + (root.winfo_width() - win.winfo_width()) // 2
     y = root.winfo_rooty() + (root.winfo_height() - win.winfo_height()) // 2
-    win.geometry(f"+{x}+{y}")
+    win.geometry(f"{x:+d}{y:+d}")
 
     root.wait_window(win)
     return result[0]
 
 
 def _open_emis_export():
-    title = tr("menu_read_emis_export")
+    title = "Чтение выгрузки EMIS"
     snapshot_path = filedialog.askopenfilename(parent=root, title=title, filetypes=[("ЭМИС", "*.emis")])
     if not snapshot_path:
         return
@@ -4354,17 +4393,15 @@ def _open_emis_export():
 
     window = tk.Toplevel(root, background=emis_background)
     window.withdraw()
-    window.title(tr("app_name"))
+    window.title(tr("menu_read_emis_export"))
     window.transient(root)
     width, height = 680, 480
     x = root.winfo_rootx() + (root.winfo_width() - width) // 2
     y = root.winfo_rooty() + (root.winfo_height() - height) // 2
     window.geometry(f"{width}x{height}+{x}+{y}")
     window.minsize(520, 340)
-    card = ttk.Frame(window, padding=(16, 12), style="Emis.Card.TFrame")
-    card.pack(fill="both", expand=True, padx=14, pady=14)
-    ttk.Label(card, text=title, style="Emis.Heading.TLabel").pack(anchor="w")
-    ttk.Label(card, text="Автономный просмотр сохранённых настроек").pack(anchor="w", pady=(3, 10))
+    card = _dialog_card(window, padding=(16, 12))
+    ttk.Label(card, text="Настройки и показания на момент выгрузки", style="Emis.Heading.TLabel").pack(anchor="w", pady=(0, 10))
 
     def save_pdf():
         filename = os.path.splitext(os.path.basename(snapshot_path))[0] + ".pdf"
@@ -4465,19 +4502,25 @@ def _open_emis_export():
         caption = ttk.Frame(rows_frame)
         caption.grid(row=row, column=0, sticky="new", padx=(6 + depth * 16, 8), pady=2)
 
-        children = snapshot_children(value)
+        children = snapshot_children(value, name)
 
         if children is not None:
             expanded[row] = True
-            arrow = ttk.Button(
-                caption, text="▼", width=2, cursor="hand2",
-                command=lambda: toggle_group(row, arrow),
+            arrow = tk.Label(
+                caption, text="▼", font=("Segoe UI", 9), foreground="#00664D",
+                background=emis_surface, cursor="hand2", width=2,
+                borderwidth=0, padx=0, pady=0, takefocus=True,
             )
             arrow.pack(side="left", anchor="n", padx=(0, 4))
+            arrow.bind("<Button-1>", lambda event: toggle_group(row, arrow))
+            arrow.bind("<Return>", lambda event: toggle_group(row, arrow))
+            arrow.bind("<space>", lambda event: toggle_group(row, arrow))
         else:
             ttk.Frame(caption, width=22).pack(side="left")
 
         label = ttk.Label(caption, text=name, foreground="#437467", justify="left")
+        if children is not None:
+            label.configure(foreground="#00664D", font=("Segoe UI", 9, "bold"))
         label.pack(side="left", anchor="n")
         caption_labels.append((label, depth))
         bind_copy(label, name)
@@ -4496,7 +4539,7 @@ def _open_emis_export():
             for child_name, child_value in children:
                 add_row(child_name, child_value, (*parents, row))
 
-    for name, value in snapshot.items():
+    for name, value in snapshot_children(snapshot):
         add_row(name, value)
 
     tk.Frame(rows_frame, background="#9EC8BB", width=1).grid(
@@ -4525,10 +4568,9 @@ def show_help():
     x = max(0, (window.winfo_screenwidth() - width) // 2)
     y = max(0, (window.winfo_screenheight() - height) // 2)
     window.geometry(f"{width}x{height}+{x}+{y}")
-    window.minsize(500, 300)
+    window.minsize(524, 324)
 
-    content = ttk.Frame(window, padding=12)
-    content.pack(fill="both", expand=True)
+    content = _dialog_card(window, padding=12)
     content.columnconfigure(1, weight=1)
     content.rowconfigure(0, weight=1)
 
@@ -4575,6 +4617,7 @@ def show_help():
 def show_update_available_dialog(latest_version, release_url):
     """Показывает окно с предложением скачать новую версию."""
     dialog = tk.Toplevel(root)
+    card = _dialog_card(dialog)
     dialog.title(tr("dlg_update_check"))
     dialog.resizable(False, False)
     dialog.transient(root)
@@ -4595,17 +4638,12 @@ def show_update_available_dialog(latest_version, release_url):
         close_dialog,
     )
 
-    tk.Label(
-        dialog,
-        text=tr("dlg_update_check"),
-        font=("Segoe UI", 11, "bold"),
-    ).pack(
-        padx=25,
-        pady=(18, 10),
+    ttk.Label(card, text=tr("dlg_update_available_title"), style="Emis.Heading.TLabel").pack(
+        anchor="w", pady=(0, 10)
     )
 
-    tk.Label(
-        dialog,
+    ttk.Label(
+        card,
         text=tr("msg_update_available").format(
             latest_version=latest_version,
             current_version=APP_VERSION,
@@ -4613,14 +4651,11 @@ def show_update_available_dialog(latest_version, release_url):
         justify="left",
         wraplength=380,
     ).pack(
-        padx=25,
         pady=(0, 15),
     )
 
-    button_frame = tk.Frame(dialog)
-    button_frame.pack(
-        pady=(0, 18),
-    )
+    button_frame = ttk.Frame(card)
+    button_frame.pack()
 
     ttk.Button(
         button_frame,
@@ -4636,6 +4671,7 @@ def show_update_available_dialog(latest_version, release_url):
         button_frame,
         text=tr("btn_download_update"),
         command=download_update,
+        style="Emis.Primary.TButton",
         width=14,
     ).pack(
         side="left",
@@ -4651,7 +4687,7 @@ def show_update_available_dialog(latest_version, release_url):
         root.winfo_height() - dialog.winfo_height()
     ) // 2
 
-    dialog.geometry(f"+{x}+{y}")
+    dialog.geometry(f"{x:+d}{y:+d}")
 
 
 def check_for_updates(show_messages=True):
@@ -4875,12 +4911,11 @@ def _export_device_settings():
 
     wait = tk.Toplevel(root, background=emis_background, cursor="watch")
     wait.withdraw()
-    wait.title(tr("app_name"))
+    wait.title(tr("tab_settings"))
     wait.transient(root)
     wait.resizable(False, False)
     wait.protocol("WM_DELETE_WINDOW", lambda: None)
-    card = ttk.Frame(wait, style="Emis.Card.TFrame", padding=(18, 14))
-    card.pack(padx=12, pady=12)
+    card = _dialog_card(wait)
     ttk.Label(card, text=tr("btn_export_settings_file"), style="Emis.Heading.TLabel").pack()
     status = ttk.Label(card, text=tr("export_reading"), anchor="center", width=48)
     status.pack(pady=(10, 4))
@@ -4955,7 +4990,7 @@ def _export_device_settings():
             _show_emis_notice(tr("dlg_write_error"), str(error), wait=True)
         else:
             temporary_path = None
-            _show_emis_notice(tr("dlg_write_success"), os.path.basename(destination), wait=True)
+            _show_emis_notice(tr("dlg_export_saved"), os.path.basename(destination), wait=True)
         finally:
             if temporary_path is not None:
                 try:
@@ -5387,11 +5422,10 @@ def _open_dlt_page_wait_window():
     global dlt_page_wait_window, dlt_page_wait_heading, dlt_page_wait_message
     win = tk.Toplevel(root, cursor="watch")
     win.withdraw()
-    win.title(tr("dlt_page_wait_title"))
+    win.title(tr("tab_service_info"))
     win.transient(root)
     win.resizable(False, False)
-    card = tk.Frame(win)
-    card.pack(fill="both", expand=True)
+    card = _dialog_card(win)
     dlt_page_wait_heading = ttk.Label(
         card, text=tr("dlt_page_wait_title"), style="Emis.Heading.TLabel",
     )
@@ -5400,7 +5434,6 @@ def _open_dlt_page_wait_window():
         card, text=tr(dlt_page_status_key), justify="center", wraplength=350,
     )
     dlt_page_wait_message.pack(pady=(12, 14))
-    card.configure(padx=20, pady=20)
     win.protocol("WM_DELETE_WINDOW", lambda: None)
     win.update_idletasks()
     x = root.winfo_rootx() + (root.winfo_width() - win.winfo_reqwidth()) // 2
@@ -5616,14 +5649,16 @@ def _show_numeric_input_dialog(title, prompt, current_value, write_func=None):
     global settings_dialog_open
 
     dialog = tk.Toplevel(root)
+    card = _dialog_card(dialog)
+    dialog.transient(root)
     dialog.title(title)
     dialog.grab_set()
     dialog.resizable(False, False)
 
-    tk.Label(dialog, text=prompt, font=("Segoe UI", 10)).pack(pady=(15, 5), padx=20)
+    ttk.Label(card, text=prompt, wraplength=380).pack(pady=(0, 5))
 
     value_var = tk.StringVar(value=f"{current_value:.2f}" if current_value != tr("status_disconnected") and current_value is not None else "")
-    entry = tk.Entry(dialog, textvariable=value_var, font=("Consolas", 12), width=15)
+    entry = ttk.Entry(card, textvariable=value_var, font=("Consolas", 12), width=15)
     entry.pack(pady=5)
     entry.focus()
     entry.select_range(0, 'end')
@@ -5639,7 +5674,7 @@ def _show_numeric_input_dialog(title, prompt, current_value, write_func=None):
             if write_func:
                 success, msg = write_func(conn["port"], conn["slave"], conn["baud"], conn["parity"], new_value)
                 if success:
-                    _show_emis_notice(tr("dlg_write_success"), tr("dlg_value_written"), parent=dialog, wait=True)
+                    _show_emis_notice(tr("dlg_value_written"), dialog.title(), parent=dialog, wait=True)
                 else:
                     _show_modal_notice(tr("dlg_write_error"), msg, parent=dialog)
             settings_dialog_open = False
@@ -5656,15 +5691,15 @@ def _show_numeric_input_dialog(title, prompt, current_value, write_func=None):
 
     entry.bind('<Return>', lambda e: on_ok())
 
-    btn_frame = tk.Frame(dialog)
-    btn_frame.pack(pady=15)
+    btn_frame = ttk.Frame(card)
+    btn_frame.pack(pady=(10, 0))
     ttk.Button(btn_frame, text=tr("dlg_cancel"), command=on_cancel, width=10, style="Emis.Danger.TButton").pack(side="left", padx=5)
     ttk.Button(btn_frame, text=tr("dlg_apply"), command=on_ok, style="Emis.Primary.TButton").pack(side="left", padx=5)
 
     dialog.update_idletasks()
     x = root.winfo_rootx() + (root.winfo_width() - dialog.winfo_width()) // 2
     y = root.winfo_rooty() + (root.winfo_height() - dialog.winfo_height()) // 2
-    dialog.geometry(f"+{x}+{y}")
+    dialog.geometry(f"{x:+d}{y:+d}")
 
 
 def _show_confirm_dialog(title, message, *, parent=None):
@@ -5677,8 +5712,7 @@ def _show_confirm_dialog(title, message, *, parent=None):
     win.transient(parent)
     win.resizable(False, False)
 
-    card = ttk.Frame(win, style="Emis.Card.TFrame", padding=(18, 14))
-    card.pack(padx=12, pady=12, fill="both", expand=True)
+    card = _dialog_card(win)
     ttk.Label(card, text=title, style="Emis.Heading.TLabel").pack(anchor="w")
     ttk.Label(card, text=message, justify="left", wraplength=360).pack(anchor="w", pady=(8, 12))
     buttons = ttk.Frame(card)
@@ -5720,7 +5754,7 @@ def _set_dialog_wait_cursor(dialog, waiting):
 def _on_change_max_current_a():
     global settings_dialog_open
     if not conn:
-        _show_emis_notice(tr("dlg_warning"), tr("dlg_no_connection"), wait=True)
+        _show_emis_notice(tr("dlg_no_connection"), tr("dlg_connect_first"), wait=True)
         return
     if settings_dialog_open: return
     settings_dialog_open = True
@@ -5732,6 +5766,8 @@ def _on_change_max_current_a():
     except: current_val = 0
 
     dialog = tk.Toplevel(root)
+    card = _dialog_card(dialog)
+    dialog.transient(root)
     dialog.title(tr("dlg_max_current_a"))
     dialog.grab_set()
     dialog.resizable(False, False)
@@ -5745,9 +5781,9 @@ def _on_change_max_current_a():
 
     dialog.protocol("WM_DELETE_WINDOW", cleanup_and_close)
 
-    tk.Label(dialog, text=tr("dlg_max_current_a_prompt"), font=("Segoe UI", 10)).pack(pady=(15, 5), padx=20)
+    ttk.Label(card, text=tr("dlg_max_current_a_prompt"), wraplength=380).pack(pady=(0, 5))
     value_var = tk.StringVar(value=f"{current_val:.0f}")
-    entry = tk.Entry(dialog, textvariable=value_var, font=("Consolas", 12), width=15, **_numeric_input(dialog, integer=True))
+    entry = ttk.Entry(card, textvariable=value_var, font=("Consolas", 12), width=15, **_numeric_input(dialog, integer=True))
     entry.pack(pady=5); entry.focus(); entry.select_range(0, 'end')
 
     def on_ok():
@@ -5769,7 +5805,7 @@ def _on_change_max_current_a():
                 settings_update_queue.put(new_settings)
                 root.after(0, _check_settings_queue)
                 _set_dialog_wait_cursor(dialog, False)
-                _show_emis_notice(tr("dlg_write_success"), tr("dlg_value_written"), parent=dialog, wait=True)
+                _show_emis_notice(tr("dlg_value_written"), dialog.title(), parent=dialog, wait=True)
             else:
                 _set_dialog_wait_cursor(dialog, False)
                 _show_modal_notice(tr("dlg_write_error"), msg, parent=dialog)
@@ -5782,11 +5818,13 @@ def _on_change_max_current_a():
     def on_cancel(): cleanup_and_close()
 
     entry.bind('<Return>', lambda e: on_ok())
-    btn_frame = tk.Frame(dialog); btn_frame.pack(pady=15)
+    btn_frame = ttk.Frame(card); btn_frame.pack(pady=(10, 0))
     ttk.Button(btn_frame, text=tr("dlg_cancel"), command=on_cancel, width=10, style="Emis.Danger.TButton").pack(side="left", padx=5)
     ttk.Button(btn_frame, text=tr("dlg_apply"), command=on_ok, style="Emis.Primary.TButton").pack(side="left", padx=5)
     dialog.update_idletasks()
-    dialog.geometry(f"+{root.winfo_rootx() + (root.winfo_width() - dialog.winfo_width()) // 2}+{root.winfo_rooty() + (root.winfo_height() - dialog.winfo_height()) // 2}")
+    x = root.winfo_rootx() + (root.winfo_width() - dialog.winfo_reqwidth()) // 2
+    y = root.winfo_rooty() + (root.winfo_height() - dialog.winfo_reqheight()) // 2
+    dialog.geometry(f"{x:+d}{y:+d}")
 
 
 def _on_change_max_current_b():
@@ -5794,7 +5832,7 @@ def _on_change_max_current_b():
     if device_type != "dual":
         return
     if not conn:
-        _show_emis_notice(tr("dlg_warning"), tr("dlg_no_connection"), wait=True)
+        _show_emis_notice(tr("dlg_no_connection"), tr("dlg_connect_first"), wait=True)
         return
     if settings_dialog_open:
         return
@@ -5808,6 +5846,8 @@ def _on_change_max_current_b():
     except: current_val = 0
 
     dialog = tk.Toplevel(root)
+    card = _dialog_card(dialog)
+    dialog.transient(root)
     dialog.title(tr("dlg_max_current_b"))
     dialog.grab_set()
     dialog.resizable(False, False)
@@ -5823,9 +5863,9 @@ def _on_change_max_current_b():
     # Перехват нажатия на крестик
     dialog.protocol("WM_DELETE_WINDOW", cleanup_and_close)
 
-    tk.Label(dialog, text=tr("dlg_max_current_b_prompt"), font=("Segoe UI", 10)).pack(pady=(15, 5), padx=20)
+    ttk.Label(card, text=tr("dlg_max_current_b_prompt"), wraplength=380).pack(pady=(0, 5))
     value_var = tk.StringVar(value=f"{current_val:.0f}")
-    entry = tk.Entry(dialog, textvariable=value_var, font=("Consolas", 12), width=15, **_numeric_input(dialog, integer=True))
+    entry = ttk.Entry(card, textvariable=value_var, font=("Consolas", 12), width=15, **_numeric_input(dialog, integer=True))
     entry.pack(pady=5)
     entry.focus()
     entry.select_range(0, 'end')
@@ -5849,7 +5889,7 @@ def _on_change_max_current_b():
                 settings_update_queue.put(new_settings)
                 root.after(0, _check_settings_queue)
                 _set_dialog_wait_cursor(dialog, False)
-                _show_emis_notice(tr("dlg_write_success"), tr("dlg_value_written"), parent=dialog, wait=True)
+                _show_emis_notice(tr("dlg_value_written"), dialog.title(), parent=dialog, wait=True)
             else:
                 _set_dialog_wait_cursor(dialog, False)
                 _show_modal_notice(tr("dlg_write_error"), msg, parent=dialog)
@@ -5864,21 +5904,21 @@ def _on_change_max_current_b():
 
     entry.bind('<Return>', lambda e: on_ok())
 
-    btn_frame = tk.Frame(dialog)
-    btn_frame.pack(pady=15)
+    btn_frame = ttk.Frame(card)
+    btn_frame.pack(pady=(10, 0))
     ttk.Button(btn_frame, text=tr("dlg_cancel"), command=on_cancel, width=10, style="Emis.Danger.TButton").pack(side="left", padx=5)
     ttk.Button(btn_frame, text=tr("dlg_apply"), command=on_ok, style="Emis.Primary.TButton").pack(side="left", padx=5)
 
     dialog.update_idletasks()
     x = root.winfo_rootx() + (root.winfo_width() - dialog.winfo_width()) // 2
     y = root.winfo_rooty() + (root.winfo_height() - dialog.winfo_height()) // 2
-    dialog.geometry(f"+{x}+{y}")
+    dialog.geometry(f"{x:+d}{y:+d}")
 
 
 def _on_change_sens_voltage():
     global settings_dialog_open
     if not conn:
-        _show_emis_notice(tr("dlg_warning"), tr("dlg_no_connection"), wait=True)
+        _show_emis_notice(tr("dlg_no_connection"), tr("dlg_connect_first"), wait=True)
         return
     if settings_dialog_open:
         return
@@ -5891,6 +5931,8 @@ def _on_change_sens_voltage():
     current_val = settings.get("sens_voltage", 0)
 
     dialog = tk.Toplevel(root)
+    card = _dialog_card(dialog)
+    dialog.transient(root)
     dialog.title(tr("dlg_sens_voltage"))
     dialog.grab_set()
     dialog.resizable(False, False)
@@ -5905,14 +5947,14 @@ def _on_change_sens_voltage():
 
     dialog.protocol("WM_DELETE_WINDOW", cleanup_and_close)
 
-    tk.Label(dialog, text=tr("dlg_sens_voltage_prompt"), font=("Segoe UI", 10)).pack(pady=(15, 5), padx=20)
+    ttk.Label(card, text=tr("dlg_sens_voltage_prompt"), wraplength=380).pack(pady=(0, 5))
     value_var = tk.StringVar(value=f"{current_val:.2f}")
-    entry = tk.Entry(dialog, textvariable=value_var, font=("Consolas", 12), width=15, **_numeric_input(dialog, integer=False))
+    entry = ttk.Entry(card, textvariable=value_var, font=("Consolas", 12), width=15, **_numeric_input(dialog, integer=False))
     entry.pack(pady=5)
     entry.focus()
     entry.select_range(0, 'end')
 
-    preview = ttk.Label(dialog, foreground="#00664D")
+    preview = ttk.Label(card, foreground="#00664D")
     preview.pack(pady=(4, 0))
 
     def update_preview(*_args):
@@ -5938,7 +5980,7 @@ def _on_change_sens_voltage():
                 settings_update_queue.put(new_settings)
                 root.after(0, _check_settings_queue)
                 _set_dialog_wait_cursor(dialog, False)
-                _show_emis_notice(tr("dlg_write_success"), tr("dlg_value_written"), parent=dialog, wait=True)
+                _show_emis_notice(tr("dlg_value_written"), dialog.title(), parent=dialog, wait=True)
             else:
                 _set_dialog_wait_cursor(dialog, False)
                 _show_modal_notice(tr("dlg_write_error"), msg, parent=dialog)
@@ -5953,21 +5995,21 @@ def _on_change_sens_voltage():
 
     entry.bind('<Return>', lambda e: on_ok())
 
-    btn_frame = tk.Frame(dialog)
-    btn_frame.pack(pady=15)
+    btn_frame = ttk.Frame(card)
+    btn_frame.pack(pady=(10, 0))
     ttk.Button(btn_frame, text=tr("dlg_cancel"), command=on_cancel, width=10, style="Emis.Danger.TButton").pack(side="left", padx=5)
     ttk.Button(btn_frame, text=tr("dlg_apply"), command=on_ok, style="Emis.Primary.TButton").pack(side="left", padx=5)
 
     dialog.update_idletasks()
     x = root.winfo_rootx() + (root.winfo_width() - dialog.winfo_width()) // 2
     y = root.winfo_rooty() + (root.winfo_height() - dialog.winfo_height()) // 2
-    dialog.geometry(f"+{x}+{y}")
+    dialog.geometry(f"{x:+d}{y:+d}")
 
 
 def _on_change_sens_current():
     global settings_dialog_open
     if not conn:
-        _show_emis_notice(tr("dlg_warning"), tr("dlg_no_connection"), wait=True)
+        _show_emis_notice(tr("dlg_no_connection"), tr("dlg_connect_first"), wait=True)
         return
     if settings_dialog_open:
         return
@@ -5980,6 +6022,8 @@ def _on_change_sens_current():
     current_val = settings.get("sens_current", 0)
 
     dialog = tk.Toplevel(root)
+    card = _dialog_card(dialog)
+    dialog.transient(root)
     dialog.title(tr("dlg_sens_current"))
     dialog.grab_set()
     dialog.resizable(False, False)
@@ -5994,14 +6038,14 @@ def _on_change_sens_current():
 
     dialog.protocol("WM_DELETE_WINDOW", cleanup_and_close)
 
-    tk.Label(dialog, text=tr("dlg_sens_current_prompt"), font=("Segoe UI", 10)).pack(pady=(15, 5), padx=20)
+    ttk.Label(card, text=tr("dlg_sens_current_prompt"), wraplength=380).pack(pady=(0, 5))
     value_var = tk.StringVar(value=f"{current_val:.2f}")
-    entry = tk.Entry(dialog, textvariable=value_var, font=("Consolas", 12), width=15, **_numeric_input(dialog, integer=False))
+    entry = ttk.Entry(card, textvariable=value_var, font=("Consolas", 12), width=15, **_numeric_input(dialog, integer=False))
     entry.pack(pady=5)
     entry.focus()
     entry.select_range(0, 'end')
 
-    preview = ttk.Label(dialog, foreground="#00664D")
+    preview = ttk.Label(card, foreground="#00664D")
     preview.pack(pady=(4, 0))
 
     def update_preview(*_args):
@@ -6027,7 +6071,7 @@ def _on_change_sens_current():
                 settings_update_queue.put(new_settings)
                 root.after(0, _check_settings_queue)
                 _set_dialog_wait_cursor(dialog, False)
-                _show_emis_notice(tr("dlg_write_success"), tr("dlg_value_written"), parent=dialog, wait=True)
+                _show_emis_notice(tr("dlg_value_written"), dialog.title(), parent=dialog, wait=True)
             else:
                 _set_dialog_wait_cursor(dialog, False)
                 _show_modal_notice(tr("dlg_write_error"), msg, parent=dialog)
@@ -6042,15 +6086,15 @@ def _on_change_sens_current():
 
     entry.bind('<Return>', lambda e: on_ok())
 
-    btn_frame = tk.Frame(dialog)
-    btn_frame.pack(pady=15)
+    btn_frame = ttk.Frame(card)
+    btn_frame.pack(pady=(10, 0))
     ttk.Button(btn_frame, text=tr("dlg_cancel"), command=on_cancel, width=10, style="Emis.Danger.TButton").pack(side="left", padx=5)
     ttk.Button(btn_frame, text=tr("dlg_apply"), command=on_ok, style="Emis.Primary.TButton").pack(side="left", padx=5)
 
     dialog.update_idletasks()
     x = root.winfo_rootx() + (root.winfo_width() - dialog.winfo_width()) // 2
     y = root.winfo_rooty() + (root.winfo_height() - dialog.winfo_height()) // 2
-    dialog.geometry(f"+{x}+{y}")
+    dialog.geometry(f"{x:+d}{y:+d}")
 
 
 def _on_change_device_info(field, label_key, value_label):
@@ -6061,12 +6105,13 @@ def _on_change_device_info(field, label_key, value_label):
         return
 
     if not conn:
-        _show_emis_notice(tr("dlg_warning"), tr("dlg_no_connection"), wait=True)
+        _show_emis_notice(tr("dlg_no_connection"), tr("dlg_connect_first"), wait=True)
         return
 
     settings_dialog_open = True
 
     win = tk.Toplevel(root)
+    card = _dialog_card(win)
     win.title(tr("btn_change") + " — " + tr(label_key).rstrip(":："))
     win.transient(root)
     win.resizable(False, False)
@@ -6079,14 +6124,14 @@ def _on_change_device_info(field, label_key, value_label):
     )
 
     tk.Label(
-        win,
+        card,
         text=tr(prompt_key),
         wraplength=400,
         justify="left",
-    ).pack(padx=20, pady=(15, 8))
+    ).pack(pady=(0, 8))
 
-    entry = ttk.Entry(win, width=38, font=("Consolas", 11))
-    entry.pack(padx=20, pady=5)
+    entry = ttk.Entry(card, width=38, font=("Consolas", 11))
+    entry.pack(pady=5)
 
     if win.tk.call("tk", "windowingsystem") == "win32":
         def handle_clipboard_shortcut(event):
@@ -6183,7 +6228,7 @@ def _on_change_device_info(field, label_key, value_label):
             set_wait_cursor(False)
             set_busy(False)
 
-    buttons = tk.Frame(win)
+    buttons = ttk.Frame(card)
     buttons.pack(pady=(10, 15))
 
     cancel_button = ttk.Button(
@@ -6203,7 +6248,7 @@ def _on_change_device_info(field, label_key, value_label):
     win.update_idletasks()
     x = root.winfo_rootx() + (root.winfo_width() - win.winfo_width()) // 2
     y = root.winfo_rooty() + (root.winfo_height() - win.winfo_height()) // 2
-    win.geometry(f"+{x}+{y}")
+    win.geometry(f"{x:+d}{y:+d}")
 
     entry.focus_set()
     entry.selection_range(0, tk.END)
@@ -6217,29 +6262,30 @@ def _show_device_info_autofill_dialog():
         return
 
     if not conn:
-        _show_emis_notice(tr("dlg_warning"), tr("dlg_no_connection"), wait=True)
+        _show_emis_notice(tr("dlg_no_connection"), tr("dlg_connect_first"), wait=True)
         return
 
     settings_dialog_open = True
 
     win = tk.Toplevel(root)
+    card = _dialog_card(win)
     win.title(tr("btn_info_autofill"))
     win.transient(root)
     win.resizable(False, False)
     win.grab_set()
 
     tk.Label(
-        win,
+        card,
         text=tr("info_autofill_prompt"),
         wraplength=440,
         justify="left",
-    ).pack(padx=20, pady=(15, 10))
+    ).pack(pady=(0, 10))
 
-    entry = ttk.Entry(win, width=28, font=("Consolas", 13))
-    entry.pack(padx=20, pady=5)
+    entry = ttk.Entry(card, width=28, font=("Consolas", 13))
+    entry.pack(pady=5)
 
-    status_label = tk.Label(win, text="")
-    status_label.pack(padx=20, pady=5)
+    status_label = tk.Label(card, text="")
+    status_label.pack(pady=5)
 
     def close_dialog():
         global settings_dialog_open
@@ -6308,7 +6354,7 @@ def _show_device_info_autofill_dialog():
         if not started:
             set_busy(False)
 
-    buttons = tk.Frame(win)
+    buttons = ttk.Frame(card)
     buttons.pack(pady=(5, 15))
 
     cancel_button = ttk.Button(
@@ -6328,10 +6374,10 @@ def _show_device_info_autofill_dialog():
     apply_button.pack(side="left", padx=5)
 
     dlt_button = ttk.Button(
-        win, text=tr("btn_autofill_dlt"), command=on_dlt_apply,
+        card, text=tr("btn_autofill_dlt"), command=on_dlt_apply,
         style="Emis.Primary.TButton",
     )
-    dlt_button.pack(pady=(0, 15))
+    dlt_button.pack(pady=(0, 0))
 
     win.protocol("WM_DELETE_WINDOW", close_dialog)
     win.bind("<Return>", lambda event: on_apply())
@@ -6340,7 +6386,7 @@ def _show_device_info_autofill_dialog():
     win.update_idletasks()
     x = root.winfo_rootx() + (root.winfo_width() - win.winfo_width()) // 2
     y = root.winfo_rooty() + (root.winfo_height() - win.winfo_height()) // 2
-    win.geometry(f"+{x}+{y}")
+    win.geometry(f"{x:+d}{y:+d}")
 
     entry.focus_set()
 
@@ -6522,7 +6568,7 @@ def _on_change_pulse_constant(channel):
         return
 
     if not conn:
-        _show_emis_notice(tr("dlg_warning"), tr("dlg_no_connection"), wait=True)
+        _show_emis_notice(tr("dlg_no_connection"), tr("dlg_connect_first"), wait=True)
         return
 
     if channel == "b" and device_type != "dual":
@@ -6725,7 +6771,7 @@ def _on_change_decimal_places(event=None):
     previous_places = (latest_verification_settings or {}).get("decimal_places")
     previous_selection = str(previous_places) if previous_places in ENERGY_DECIMAL_PLACES else ""
     if not conn:
-        _show_emis_notice(tr("dlg_warning"), tr("dlg_no_connection"), wait=True)
+        _show_emis_notice(tr("dlg_no_connection"), tr("dlg_connect_first"), wait=True)
         settings_decimal_combo.set(previous_selection)
         return
     try:
@@ -6755,7 +6801,7 @@ def show_tariff_schedule_dialog():
     global settings_dialog_open
 
     if not conn:
-        _show_emis_notice(tr("dlg_warning"), tr("dlg_no_connection"), wait=True)
+        _show_emis_notice(tr("dlg_no_connection"), tr("dlg_connect_first"), wait=True)
         return
 
     if settings_dialog_open:
@@ -6792,7 +6838,9 @@ def show_tariff_schedule_dialog():
     periods = result or [(0, 0, 1)]
 
     dialog = tk.Toplevel(root)
-    dialog.title(tr("tab_tariff"))
+    card = _dialog_card(dialog)
+    dialog.transient(root)
+    dialog.title(tr("dlg_tariff_editor"))
     dialog.resizable(False, False)
     dialog.grab_set()
 
@@ -6809,16 +6857,15 @@ def show_tariff_schedule_dialog():
     dialog.protocol("WM_DELETE_WINDOW", cleanup_and_close)
 
     ttk.Label(
-        dialog,
+        card,
         text=tr("dlg_tariff_schedule"),
         style="Emis.Heading.TLabel",
     ).pack(
-        pady=(15, 10),
-        padx=20,
+        pady=(0, 10),
     )
 
-    hint_frame = ttk.Frame(dialog)
-    hint_frame.pack(anchor="w", padx=20, pady=(0, 8))
+    hint_frame = ttk.Frame(card)
+    hint_frame.pack(anchor="w", pady=(0, 8))
     hint_font = ("TkDefaultFont", 9)
     ttk.Label(
         hint_frame, text=tr("lbl_schedule_important"), font=(*hint_font, "bold"), foreground="#00664D",
@@ -6826,8 +6873,8 @@ def show_tariff_schedule_dialog():
     schedule_hint = ttk.Label(hint_frame, font=hint_font, wraplength=260, justify="left")
     schedule_hint.pack(side="left", anchor="n")
 
-    table_frame = ttk.Frame(dialog)
-    table_frame.pack(padx=20, pady=(0, 10))
+    table_frame = ttk.Frame(card)
+    table_frame.pack(pady=(0, 10))
     header_frame = ttk.Frame(table_frame)
     header_frame.grid(row=0, column=0, sticky="w")
     for column, (text, width) in enumerate((("№", 4), (tr("lbl_tariff_start_time"), 14),
@@ -7071,7 +7118,7 @@ def show_tariff_schedule_dialog():
             return
 
         _show_emis_notice(
-            tr("dlg_write_success"),
+            tr("dlg_tariff_saved"),
             tr("dlg_schedule_saved"),
             parent=dialog, wait=True,
         )
@@ -7087,7 +7134,7 @@ def show_tariff_schedule_dialog():
     ]
 
     ttk.Button(
-        dialog,
+        card,
         text=tr("btn_add_period"),
         command=add_row,
         width=18,
@@ -7095,9 +7142,9 @@ def show_tariff_schedule_dialog():
         pady=(0, 5),
     )
 
-    button_frame = tk.Frame(dialog)
+    button_frame = ttk.Frame(card)
     button_frame.pack(
-        pady=(5, 15),
+        pady=(5, 0),
     )
 
     ttk.Button(
@@ -7129,7 +7176,7 @@ def show_tariff_schedule_dialog():
         root.winfo_height() - dialog.winfo_height()
     ) // 2
 
-    dialog.geometry(f"+{x}+{y}")
+    dialog.geometry(f"{x:+d}{y:+d}")
 
 
 def update_device_type_display():
@@ -7897,11 +7944,10 @@ class ArchivePanel:
         disconnect_btn.configure(state="disabled")
         wait = tk.Toplevel(root, background=emis_background, cursor="watch")
         wait.withdraw()
-        wait.title(self.text("Чтение архивов", "Reading archives", "正在读取档案") if action.__name__ == "read_all" else self.text("Запись настроек", "Writing settings", "正在写入设置"))
+        wait.title(tr("tab_archives"))
         wait.transient(root)
         wait.resizable(False, False)
-        card = tk.Frame(wait, padx=20, pady=20)
-        card.pack()
+        card = _dialog_card(wait)
         ttk.Label(card, text=self.text("Чтение архивов", "Reading archives", "正在读取档案") if action.__name__ == "read_all" else self.text("Запись настроек", "Writing settings", "正在写入设置"),
                   style="Emis.Heading.TLabel").pack()
         ttk.Label(card, text=self.text("Идёт чтение архивов счётчика. Пожалуйста, подождите.",
@@ -7997,8 +8043,7 @@ class ArchivePanel:
         win.title(self.text("Расчётная дата", "Contract date", "结算日期"))
         win.transient(root)
         win.grab_set()
-        card = ttk.Frame(win, padding=18, style="Emis.Card.TFrame")
-        card.pack(padx=12, pady=12)
+        card = _dialog_card(win)
         day = tk.StringVar(value=str(current_date["contract_day"]))
         hour = tk.StringVar(value=str(current_date["contract_hour"]))
         for row, (label, var, low, high) in enumerate(((self.text("День", "Day", "日"), day, 1, DLT_CONTRACT_DAY_MAX), (self.text("Час", "Hour", "小时"), hour, 0, 23))):
@@ -8012,7 +8057,7 @@ class ArchivePanel:
             if not _confirm_protocol_export(
                 win,
                 heading=win.title(),
-                title=win.title(),
+                title=tr("tab_archives"),
                 message=tr("msg_contract_date_change_warning"),
             ):
                 return
@@ -8035,7 +8080,9 @@ class ArchivePanel:
         ttk.Button(card, text=tr("dlg_cancel"), command=win.destroy, style="Emis.Danger.TButton").grid(row=2, column=0, pady=12)
         ttk.Button(card, text=tr("dlg_apply"), command=apply, style="Emis.Primary.TButton").grid(row=2, column=1, pady=12)
         win.update_idletasks()
-        win.geometry(f"+{root.winfo_rootx()+(root.winfo_width()-win.winfo_width())//2}+{root.winfo_rooty()+(root.winfo_height()-win.winfo_height())//2}")
+        x = root.winfo_rootx() + (root.winfo_width() - win.winfo_reqwidth()) // 2
+        y = root.winfo_rooty() + (root.winfo_height() - win.winfo_reqheight()) // 2
+        win.geometry(f"{x:+d}{y:+d}")
 
     def export(self):
         from openpyxl import Workbook
@@ -8311,16 +8358,14 @@ def _edit_request_interval():
 
     dialog = tk.Toplevel(root, background=emis_background)
     dialog.withdraw()
-    dialog.title(tr("tab_connection"))
+    dialog.title(tr("lbl_request_interval").rstrip(":："))
     dialog.transient(root)
     dialog.resizable(False, False)
-    card = ttk.Frame(dialog, padding=(18, 14), style="Emis.Card.TFrame")
-    card.pack(fill="both", expand=True, padx=10, pady=10)
-    ttk.Label(card, text=tr("lbl_request_interval").rstrip(":：") + ":", style="Emis.Heading.TLabel").pack(anchor="w")
+    card = _dialog_card(dialog)
     ttk.Label(
         card, text=tr("request_interval_hint").format(value=MODBUS_MIN_REQUEST_INTERVAL_MS),
         foreground=emis_text,
-    ).pack(anchor="w", pady=(6, 8))
+    ).pack(anchor="center", pady=(0, 8))
 
     value = tk.StringVar(value=request_interval_display.cget("text"))
     entry = ttk.Entry(
@@ -8329,7 +8374,7 @@ def _edit_request_interval():
             text.isascii() and text.isdecimal() and len(text) <= 6
         )), "%P"),
     )
-    entry.pack(anchor="w")
+    entry.pack(anchor="center")
     actions = ttk.Frame(card)
     actions.pack(anchor="e", pady=(14, 0))
 
@@ -8411,8 +8456,7 @@ def _edit_modbus_address():
     dialog.title(tr("lbl_address").rstrip(":："))
     dialog.transient(root)
     dialog.resizable(False, False)
-    card = ttk.Frame(dialog, padding=(18, 14), style="Emis.Card.TFrame")
-    card.pack(fill="both", expand=True, padx=10, pady=10)
+    card = _dialog_card(dialog)
     maximum = max_modbus_address(device_type)
     ttk.Label(card, text=tr("invalid_modbus_address").format(maximum=maximum),
               foreground=emis_text).pack(anchor="center", pady=(0, 8))
