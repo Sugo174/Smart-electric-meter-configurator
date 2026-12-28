@@ -7901,7 +7901,7 @@ class ArchivePanel:
         rows = list(self.rows(channel))
         for index, row in enumerate(rows):
             for column, value in enumerate(row):
-                text = "—" if value is None else f"{value:.2f}" if isinstance(value, float) else value
+                text = "—" if value is None else f"{value:.3f}" if isinstance(value, float) else value
                 options = {}
                 cell = ttk.Label(self.table_body, text=text, anchor="center", padding=(6, 3), **options)
                 cell.grid(row=index, column=column, sticky="nsew", padx=(1, 0), pady=(1, 0))
@@ -8101,6 +8101,11 @@ class ArchivePanel:
             names = {"energy_pos": "Прямая", "energy_neg": "Обратная"}
             tariffs = ("Итого", "Т1", "Т2", "Т3", "Т4")
             edge = Side(style="thin", color="CBD7D5")
+            month_fills = (
+                PatternFill("solid", fgColor="EAF5F1"),
+                PatternFill("solid", fgColor="FFFFFF"),
+            )
+            total_font = Font(bold=True)
             dual = device_type == "dual"
             for channel in ("a", "b") if dual else ("a",):
                 if (channel, "energy_pos") not in self.data or (channel, "energy_neg") not in self.data:
@@ -8128,15 +8133,21 @@ class ArchivePanel:
                 for row in sheet.iter_rows(min_row=3, max_row=sheet.max_row, max_col=13):
                     for cell in row:
                         cell.alignment = Alignment(horizontal="center", vertical="center")
-                        cell.border = Border(left=edge, right=edge, top=edge, bottom=edge)
                         if cell.row <= 4:
+                            cell.border = Border(left=edge, right=edge, top=edge, bottom=edge)
                             cell.fill = PatternFill("solid", fgColor="007A5E")
                             cell.font = Font(color="FFFFFF", bold=True)
-                        if cell.row >= 5 and cell.column >= 4:
-                            cell.number_format = "0.00"
+                            continue
+                        # Обе строки месяца (прямая и обратная энергия) имеют общий фон.
+                        cell.fill = month_fills[((cell.row - 5) // 2) % 2]
+                        if cell.column >= 4:
+                            cell.number_format = "#,##0.000"
+                            cell.alignment = Alignment(horizontal="right", vertical="center")
+                            if cell.column in (4, 9):
+                                cell.font = total_font
                             if cell.value is None:
                                 cell.value = "—"
-                for column, width in zip("ABCDEFGHIJKLM", (14, 23, 17, *([13]*10))):
+                for column, width in zip("ABCDEFGHIJKLM", (14, 23, 17, *([16] * 10))):
                     sheet.column_dimensions[column].width = width
                 sheet.freeze_panes = "A5"
                 note_row = sheet.max_row + 2

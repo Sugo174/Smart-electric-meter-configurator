@@ -226,10 +226,8 @@ def decode_archive_block(data):
         start = index * DLT_ARCHIVE_VALUE_SIZE
         end = start + DLT_ARCHIVE_VALUE_SIZE
 
-        result[tariff] = round(
-            decode_bcd(data[start:end]) * DLT_ARCHIVE_ENERGY_FACTOR,
-            2,
-        )
+        raw = int.from_bytes(data[start:end], byteorder="little", signed=False)
+        result[tariff] = round(raw * DLT_ARCHIVE_ENERGY_FACTOR, 3)
 
     return result
 
@@ -304,7 +302,7 @@ def calculate_monthly_consumption(records):
             for tariff in DLT_ARCHIVE_TARIFFS:
                 difference = round(
                     record["values"][tariff] - previous[tariff],
-                    2,
+                    3,
                 )
 
                 consumption[tariff] = (

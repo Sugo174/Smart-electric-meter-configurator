@@ -163,9 +163,9 @@ REG_ENERGY_CLEAR = 0xB000
 
 # Идентификаторы блоков энергии.
 DLT_ARCHIVE_ENERGY_DI = {
-    "energy_abs": 0x0000FF00,
-    "energy_pos": 0x0001FF00,
-    "energy_neg": 0x0002FF00,
+    "energy_abs": 0x00D0FF00,
+    "energy_pos": 0x00D1FF00,
+    "energy_neg": 0x00D2FF00,
 }
 
 # Количество сохранённых архивных позиций.
@@ -174,11 +174,11 @@ DLT_ARCHIVE_RECORD_COUNT = 12
 # Порядок накопителей в блоке архива.
 DLT_ARCHIVE_TARIFFS = ("total", "T1", "T2", "T3", "T4")
 
-# Размер одного накопителя в байтах (BCD).
+# Размер одного накопителя в байтах (беззнаковое целое, младший байт первым).
 DLT_ARCHIVE_VALUE_SIZE = 4
 
 # Масштаб архивной энергии, кВт·ч.
-DLT_ARCHIVE_ENERGY_FACTOR = 0.01
+DLT_ARCHIVE_ENERGY_FACTOR = 0.001
 
 # Контрактный день и час.
 DLT_CONTRACT_DATE_DI = 0x04000B01
